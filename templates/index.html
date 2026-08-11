@@ -1,0 +1,2710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ComTrak Standup Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <style>
+    :root { --dm-dark: #0d1b2a; --dm-blue: #0a58ca; }
+
+    body { background: #eef1f6; font-family: 'Segoe UI', system-ui, sans-serif; }
+
+    /* ── Header ── */
+    .top-bar {
+      background: linear-gradient(135deg, var(--dm-dark) 0%, #1a3f6f 100%);
+      padding: 16px 24px;
+      position: sticky; top: 0; z-index: 100;
+      box-shadow: 0 2px 12px rgba(0,0,0,.35);
+    }
+
+    /* ── Cards ── */
+    .card {
+      border: none; border-radius: 14px;
+      box-shadow: 0 2px 12px rgba(0,0,0,.07);
+    }
+    .card-header {
+      background: #fff; border-bottom: 1px solid #f0f0f0;
+      border-radius: 14px 14px 0 0 !important;
+      font-weight: 600; color: #1a1a2e; padding: 14px 18px;
+    }
+
+    /* ── Stats ── */
+    .stat-card {
+      background: #fff; border-radius: 12px;
+      padding: 16px 20px;
+      box-shadow: 0 2px 10px rgba(0,0,0,.06);
+    }
+    .stat-value { font-size: 2rem; font-weight: 700; color: var(--dm-blue); line-height: 1; }
+    .stat-label { font-size: 0.73rem; color: #888; text-transform: uppercase; letter-spacing: .05em; margin-top: 4px; }
+
+    /* ── Burndown donut stat card ── */
+    .stat-card.donut-card {
+      display: flex; align-items: center; gap: 14px; padding: 12px 16px;
+    }
+    .donut-wrap { position: relative; width: 80px; height: 80px; flex-shrink: 0; }
+    .donut-wrap canvas { width: 80px !important; height: 80px !important; }
+    .donut-legend { font-size: .72rem; line-height: 1.8; color: #555; }
+    .donut-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+
+    /* ── Attendance ── */
+    .attendance-card {
+      background: #fff; border-radius: 12px; padding: 14px 18px;
+      box-shadow: 0 2px 10px rgba(0,0,0,.06);
+    }
+    .att-label { font-size: .72rem; color: #888; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; font-weight: 600; }
+    .att-pills { display: flex; flex-wrap: wrap; gap: 7px; }
+    .att-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      border-radius: 20px; padding: 4px 10px; font-size: .78rem; font-weight: 600;
+    }
+    .att-pill.in   { background: #d1fae5; color: #065f46; }
+    .att-pill.wfh  { background: #fff3cd; color: #854d0e; }
+    .att-pill.out  { background: #f1f3f5; color: #555; }
+    .att-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .att-dot.in  { background: #22c55e; }
+    .att-dot.wfh { background: #f59e0b; }
+    .att-dot.out { background: #adb5bd; }
+    .att-time { font-size: .7rem; font-weight: 400; opacity: .75; }
+
+    /* ── Digest ── */
+    .digest-box {
+      background: #1e1e2e; color: #cdd6f4;
+      font-family: 'Cascadia Code','Consolas','Courier New', monospace;
+      font-size: 0.8rem; line-height: 1.65;
+      border-radius: 10px; padding: 18px;
+      white-space: pre-wrap; max-height: 540px; overflow-y: auto;
+    }
+
+    /* ── Digest compare diff ── */
+    .compare-panel {
+      background: #f8f9fa; border-radius: 10px; padding: 14px 16px; margin-top: 14px;
+      border: 1px solid #e0e4ea;
+    }
+    .compare-col {
+      border-radius: 8px; padding: 12px 14px; font-size: .83rem; line-height: 1.6;
+    }
+    .compare-col.yesterday { background: #fff8f0; border-left: 4px solid #fd7e14; }
+    .compare-col.today     { background: #f0fff4; border-left: 4px solid #198754; }
+    .compare-section-title { font-size: .72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .06em; margin-bottom: 6px; }
+
+    /* ── Chat ── */
+    .chat-bubble {
+      background: #f7f9ff; border-left: 4px solid #0d6efd;
+      border-radius: 0 10px 10px 0; padding: 10px 14px; margin-bottom: 10px;
+    }
+    .chat-bubble.team { border-left-color: #198754; background: #f0fff4; }
+    .space-group-label {
+      font-size: .73rem; font-weight: 700; color: #555;
+      text-transform: uppercase; letter-spacing: .05em;
+      padding: 8px 8px 8px 10px; margin-top: 6px;
+      border-radius: 6px; background: #f0f2f8;
+      cursor: pointer; user-select: none;
+      display: flex; align-items: center; justify-content: space-between;
+      transition: background .15s;
+    }
+    .space-group-label:hover { background: #e4e8f4; }
+    .space-group-label .sg-left { display: flex; align-items: center; gap: 5px; }
+    .space-group-label .sg-chevron {
+      font-size: .8rem; color: #999;
+      transition: transform .2s ease;
+    }
+    .space-group-label.collapsed .sg-chevron { transform: rotate(-90deg); }
+    .space-messages { overflow: hidden; transition: none; }
+    .space-messages.collapsed { display: none; }
+    .chat-bubble .c-name { font-weight: 600; font-size: .84rem; }
+    .chat-bubble .c-time { font-size: .73rem; color: #aaa; }
+    .chat-bubble .c-text { font-size: .87rem; color: #333; margin-top: 5px; white-space: pre-wrap; }
+
+    /* ── Chat keyword highlight ── */
+    mark.kw-alert {
+      background: #ffe066; color: #7a4600; border-radius: 3px;
+      padding: 0 2px; font-weight: 600;
+    }
+
+    /* ── Quick reply compose row ── */
+    .dm-reply-row {
+      display: flex; gap: 6px; align-items: center;
+      padding: 6px 8px 4px; background: #f0f4ff; border-radius: 0 0 6px 6px;
+      margin-top: -2px; margin-bottom: 4px;
+    }
+    .dm-reply-row input { font-size: .81rem; }
+    .dm-reply-row .btn  { font-size: .78rem; white-space: nowrap; }
+
+    /* ── ADO Table ── */
+    .ado-table th {
+      font-size: .74rem; text-transform: uppercase;
+      letter-spacing: .05em; color: #777;
+      background: #fafafa; position: sticky; top: 0;
+    }
+    .ado-table td { font-size: .85rem; vertical-align: middle; }
+    .ado-table tr:hover td { background: #f4f6ff; }
+    .ado-link { color: #0d6efd; text-decoration: none; font-weight: 500; cursor: pointer; }
+    .ado-link:hover { text-decoration: underline; }
+    .title-cell {
+      max-width: 300px; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    .state-select {
+      font-size: .78rem; border-radius: 20px; border: 1px solid #dee2e6;
+      padding: 3px 8px; cursor: pointer; min-width: 110px;
+      background: #f8f9fa;
+    }
+    .state-select:focus { outline: none; box-shadow: 0 0 0 2px rgba(13,110,253,.25); }
+    .state-select.saving { opacity: .5; }
+
+    .filter-bar { background: #f8f9fa; border-radius: 10px; padding: 12px 14px; }
+
+    /* ── Spinner placeholder ── */
+    .loading-ph { display: flex; align-items: center; justify-content: center; min-height: 120px; }
+    .empty-ph { color: #bbb; font-size: .9rem; text-align: center; padding: 36px 20px; }
+
+    /* ── Digest UI ── */
+    .ds-overview {
+      background: linear-gradient(135deg, #f0f6ff, #f8f0ff);
+      border-left: 4px solid #0d6efd; border-radius: 10px;
+      padding: 14px 18px; font-size: .88rem; line-height: 1.7; color: #2d3a4a;
+    }
+    .ds-section-label {
+      font-size: .72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .07em; margin-bottom: 10px;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .ds-card {
+      background: #fff; border-radius: 10px; padding: 14px 16px;
+      height: 100%; box-shadow: 0 1px 6px rgba(0,0,0,.06);
+    }
+    .tm-card {
+      background: #f8faff; border-radius: 10px;
+      padding: 12px 14px; border-left: 4px solid #0d6efd; height: 100%;
+    }
+    .tm-avatar {
+      width: 36px; height: 36px; border-radius: 50%; background: #0d6efd;
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: .8rem; flex-shrink: 0;
+    }
+    .tm-name   { font-weight: 600; font-size: .87rem; }
+    .tm-status { font-size: .81rem; color: #555; margin-top: 3px; line-height: 1.45; }
+    .tm-today  { font-size: .79rem; color: #0d6efd; margin-top: 5px; }
+    .blocker-card {
+      border-radius: 8px; padding: 9px 12px; margin-bottom: 8px;
+      border-left: 4px solid; font-size: .83rem; line-height: 1.5;
+    }
+    .blocker-card.high   { background: #fff5f5; border-color: #dc3545; }
+    .blocker-card.medium { background: #fffbf0; border-color: #fd7e14; }
+    .blocker-card.low    { background: #f0f8ff; border-color: #0dcaf0; }
+    .action-item {
+      display: flex; gap: 8px; align-items: flex-start;
+      padding: 7px 10px; background: #f8f9fa;
+      border-radius: 6px; margin-bottom: 6px; font-size: .83rem; line-height: 1.45;
+    }
+    .dep-item {
+      background: #f5f0ff; border-radius: 8px; padding: 8px 12px;
+      margin-bottom: 7px; font-size: .83rem; line-height: 1.45;
+      border-left: 3px solid #6f42c1;
+    }
+    .risk-item {
+      background: #fffbf0; border-radius: 6px; padding: 8px 12px;
+      margin-bottom: 6px; font-size: .83rem; line-height: 1.45;
+      border-left: 3px solid #ffc107;
+    }
+    .ready-item {
+      background: #f0fff4; border-radius: 6px; padding: 8px 12px;
+      margin-bottom: 6px; font-size: .83rem; border-left: 3px solid #198754;
+    }
+    .ado-highlight {
+      background: #f0f6ff; border-radius: 8px; padding: 12px 16px;
+      font-size: .85rem; color: #2d3a4a; line-height: 1.7;
+    }
+    .none-ph { color: #bbb; font-size: .85rem; font-style: italic; padding: 4px 0; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinning { animation: spin .7s linear infinite; display: inline-block; }
+
+    /* ── Ticket detail side panel ── */
+    #ticket-panel {
+      position: fixed; right: 0; top: 0; height: 100%; width: 420px;
+      background: #fff; box-shadow: -4px 0 24px rgba(0,0,0,.15);
+      z-index: 500; transform: translateX(100%);
+      transition: transform .28s cubic-bezier(.4,0,.2,1);
+      display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+    #ticket-panel.open { transform: translateX(0); }
+    #ticket-panel .tp-header {
+      background: linear-gradient(135deg, var(--dm-dark), #1a3f6f);
+      color: #fff; padding: 14px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      flex-shrink: 0;
+    }
+    #ticket-panel .tp-body {
+      padding: 18px 18px; overflow-y: auto; flex: 1;
+    }
+    #ticket-panel .tp-title { font-size: 1rem; font-weight: 700; color: #1a1a2e; margin-bottom: 12px; line-height: 1.4; }
+    #ticket-panel .tp-meta-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; font-size: .84rem; }
+    #ticket-panel .tp-label { color: #888; min-width: 80px; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; }
+    #ticket-panel .tp-desc { background: #f8f9fa; border-radius: 8px; padding: 12px 14px; font-size: .84rem; line-height: 1.6; color: #444; margin-top: 10px; white-space: pre-wrap; }
+    #ticket-panel-overlay {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,.18); z-index: 499;
+    }
+    #ticket-panel-overlay.open { display: block; }
+
+    /* ── Email inline form ── */
+    .digest-email-form {
+      display: none; background: #f0f6ff; border-radius: 8px;
+      padding: 10px 12px; margin-top: 8px; gap: 6px; align-items: center;
+    }
+    .digest-email-form.open { display: flex; }
+    .digest-email-form input { font-size: .82rem; flex: 1; }
+    .digest-email-form .btn  { font-size: .8rem; white-space: nowrap; }
+
+    /* ── Schedule reminder modal ── */
+    #scheduleModal .modal-body { padding: 20px 24px; }
+
+    /* ── Agent Activity Feed ── */
+    .event-item {
+      display: flex; gap: 10px; align-items: flex-start;
+      padding: 10px 12px; border-radius: 8px; margin-bottom: 6px;
+      border-left: 4px solid; font-size: .83rem; line-height: 1.45;
+      transition: opacity .2s;
+    }
+    .event-item.acked { opacity: .45; }
+    .event-item.info     { background: #f0f8ff; border-color: #0dcaf0; }
+    .event-item.warning  { background: #fffbf0; border-color: #fd7e14; }
+    .event-item.critical { background: #fff5f5; border-color: #dc3545; }
+    .event-icon { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
+    .event-title { font-weight: 600; font-size: .84rem; }
+    .event-detail { color: #555; font-size: .8rem; margin-top: 2px; }
+    .event-action { color: #198754; font-size: .78rem; margin-top: 3px; font-style: italic; }
+    .event-ts { color: #aaa; font-size: .72rem; white-space: nowrap; flex-shrink: 0; }
+
+    /* ── NL Command Panel ── */
+    #cmd-bubble {
+      position: fixed; bottom: 24px; right: 24px; z-index: 600;
+    }
+    #cmd-toggle {
+      width: 56px; height: 56px; border-radius: 50%;
+      background: linear-gradient(135deg, #0a58ca, #6f42c1);
+      border: none; color: #fff; font-size: 1.3rem;
+      box-shadow: 0 4px 18px rgba(13,88,202,.45);
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      transition: transform .15s;
+    }
+    #cmd-toggle:hover { transform: scale(1.08); }
+    #cmd-panel {
+      position: fixed; bottom: 92px; right: 24px; width: 380px;
+      background: #fff; border-radius: 16px;
+      box-shadow: 0 8px 40px rgba(0,0,0,.18);
+      z-index: 600; display: none; flex-direction: column;
+      overflow: hidden; max-height: 560px;
+    }
+    #cmd-panel.open { display: flex; }
+    .cmd-header {
+      background: linear-gradient(135deg, #0a58ca, #6f42c1);
+      color: #fff; padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .cmd-header-title { font-weight: 600; font-size: .9rem; }
+    #cmd-messages {
+      flex: 1; overflow-y: auto; padding: 14px 14px 8px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .cmd-msg {
+      max-width: 88%; border-radius: 12px; padding: 9px 13px; font-size: .84rem; line-height: 1.5;
+    }
+    .cmd-msg.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #0a58ca, #6f42c1); color: #fff;
+      border-bottom-right-radius: 3px;
+    }
+    .cmd-msg.agent {
+      align-self: flex-start; background: #f1f3f5; color: #212529;
+      border-bottom-left-radius: 3px;
+    }
+    .cmd-msg.agent .cmd-actions {
+      margin-top: 6px; font-size: .77rem; color: #198754;
+      border-top: 1px solid #dee2e6; padding-top: 5px;
+    }
+    .cmd-msg.thinking { opacity: .6; font-style: italic; }
+    .cmd-input-row {
+      padding: 10px 12px; border-top: 1px solid #f0f0f0;
+      display: flex; gap: 8px; flex-shrink: 0;
+    }
+    .cmd-input-row input {
+      flex: 1; border-radius: 20px; border: 1px solid #dee2e6;
+      padding: 7px 14px; font-size: .84rem; outline: none;
+    }
+    .cmd-input-row input:focus { border-color: #0a58ca; }
+    .cmd-input-row button {
+      border-radius: 50%; width: 36px; height: 36px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    /* ── PR Review ── */
+    .pr-table th { font-size: .73rem; text-transform: uppercase; letter-spacing: .05em; color: #777; background: #fafafa; }
+    .pr-table td { font-size: .84rem; vertical-align: middle; }
+    .pr-table tr.reviewing td { background: #f0f8ff; }
+    .pr-result-panel {
+      background: #f8f9fa; border-radius: 10px; padding: 14px 18px;
+      border: 1px solid #e0e4ea; margin-top: 6px; font-size: .84rem;
+    }
+    .pr-result-panel.approved { border-left: 4px solid #198754; }
+    .pr-result-panel.rejected { border-left: 4px solid #dc3545; }
+    .pr-issue-item {
+      border-radius: 7px; padding: 9px 12px; margin-bottom: 7px;
+      border-left: 4px solid; font-size: .82rem; line-height: 1.5;
+    }
+    .pr-issue-item.critical { background: #fff5f5; border-color: #dc3545; }
+    .pr-issue-item.major    { background: #fffbf0; border-color: #fd7e14; }
+    .pr-issue-item.minor    { background: #f0f8ff; border-color: #0dcaf0; }
+    .pr-positive-item {
+      background: #f0fff4; border-radius: 6px; padding: 7px 11px;
+      margin-bottom: 6px; font-size: .82rem; border-left: 3px solid #198754;
+    }
+    .pr-dry-run-badge {
+      font-size: .71rem; background: #e0cffc; color: #5a189a;
+      border-radius: 20px; padding: 2px 8px; font-weight: 600;
+    }
+    .pr-toggle-btn {
+      color: #6c757d; font-size: .8rem; line-height: 1;
+      transition: color .15s;
+    }
+    .pr-toggle-btn:hover { color: #0d6efd; }
+    #pr-result-row td { border-top: none; }
+    .pr-confidence-bar {
+      height: 4px; border-radius: 2px; background: #e9ecef; margin-top: 5px;
+    }
+    .pr-confidence-fill { height: 100%; border-radius: 2px; background: #198754; }
+  </style>
+</head>
+<body>
+
+<!-- ════════ HEADER ════════ -->
+<div class="top-bar mb-4">
+  <div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center">
+      <div>
+        <h5 class="text-white mb-0 fw-bold">
+          <i class="bi bi-clipboard2-pulse me-2"></i>ComTrak Standup Dashboard
+        </h5>
+        <small class="text-white-50">{{ today }}</small>
+      </div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-sm btn-outline-light" id="refresh-btn" onclick="loadAll(this)">
+          <i class="bi bi-arrow-clockwise me-1" id="refresh-icon"></i>Refresh
+        </button>
+        <button class="btn btn-sm btn-warning fw-semibold" onclick="runDigest()" id="digest-btn">
+          <i class="bi bi-robot me-1"></i>Run AI Digest
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="container-fluid px-4">
+
+  <!-- ════════ STATS ════════ -->
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-md-3 col-xl">
+      <div class="stat-card">
+        <div class="stat-value text-success" id="s-chat">—</div>
+        <div class="stat-label"><i class="bi bi-chat-dots me-1"></i>Chat Messages</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+      <div class="stat-card">
+        <div class="stat-value" id="s-active">—</div>
+        <div class="stat-label"><i class="bi bi-play-circle me-1"></i>Active Tickets</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+      <div class="stat-card">
+        <div class="stat-value text-warning" id="s-inqa">—</div>
+        <div class="stat-label"><i class="bi bi-shield-check me-1"></i>In QA</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+      <div class="stat-card">
+        <div class="stat-value text-secondary" id="s-proposed">—</div>
+        <div class="stat-label"><i class="bi bi-hourglass me-1"></i>Proposed</div>
+      </div>
+    </div>
+    <!-- Burndown donut — 5th stat card -->
+    <div class="col-12 col-md-6 col-xl">
+      <div class="stat-card donut-card">
+        <div class="donut-wrap">
+          <canvas id="burndown-chart"></canvas>
+        </div>
+        <div>
+          <div class="stat-label mb-2"><i class="bi bi-pie-chart me-1"></i>Sprint Breakdown</div>
+          <div class="donut-legend" id="burndown-legend">
+            <div><span class="donut-dot" style="background:#0d6efd"></span>Active: —</div>
+            <div><span class="donut-dot" style="background:#ffc107"></span>In QA: —</div>
+            <div><span class="donut-dot" style="background:#adb5bd"></span>Proposed: —</div>
+            <div><span class="donut-dot" style="background:#198754"></span>Resolved: —</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ ATTENDANCE ════════ -->
+  <div class="row g-3 mb-4">
+    <div class="col-12">
+      <div class="attendance-card">
+        <div class="att-label"><i class="bi bi-person-check me-1"></i>Today's Attendance</div>
+        <div class="att-pills" id="attendance-pills">
+          <span class="text-muted small">Loading…</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ AGENT ACTIVITY ════════ -->
+  <div class="row g-3 mb-4">
+    <div class="col-12">
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span>
+            <i class="bi bi-activity me-2 text-danger"></i>Agent Activity
+            <span id="event-unread-badge" class="badge bg-danger ms-1 d-none"></span>
+          </span>
+          <div class="d-flex gap-2 align-items-center">
+            <small class="text-muted fst-italic" id="reactive-status"></small>
+            <button class="btn btn-sm btn-outline-secondary" onclick="loadEvents()" title="Refresh events">
+              <i class="bi bi-arrow-repeat"></i>
+            </button>
+            <button class="btn btn-sm btn-outline-danger" onclick="triggerReactiveCheck()" id="reactive-run-btn" title="Run all checks now">
+              <i class="bi bi-play-fill me-1"></i>Check Now
+            </button>
+            <button class="btn btn-sm btn-link text-muted" onclick="ackAllEvents()" title="Acknowledge all">
+              <i class="bi bi-check-all me-1"></i>Clear
+            </button>
+          </div>
+        </div>
+        <div class="card-body p-3" style="max-height:260px; overflow-y:auto;" id="events-panel">
+          <div class="loading-ph"><div class="spinner-border text-danger"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ DIGEST ════════ -->
+  <div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span><i class="bi bi-file-earmark-text me-2 text-primary"></i>AI Standup Digest</span>
+      <div class="d-flex align-items-center gap-2">
+        <small class="text-muted" id="digest-ts"></small>
+        <!-- Email button — hidden until digest generated -->
+        <button class="btn btn-sm btn-outline-secondary d-none" id="digest-email-btn"
+                title="Email digest" onclick="toggleEmailForm()">
+          <i class="bi bi-envelope"></i>
+        </button>
+        <!-- Compare button — hidden until digest generated -->
+        <button class="btn btn-sm btn-outline-info d-none" id="compare-btn"
+                onclick="toggleCompare()">
+          <i class="bi bi-columns-gap me-1"></i>Compare with yesterday
+        </button>
+        <button class="btn btn-sm btn-primary" onclick="runDigest()" id="digest-btn2">
+          <i class="bi bi-play-fill me-1"></i>Generate
+        </button>
+      </div>
+    </div>
+    <div class="card-body p-3">
+      <!-- Email inline form -->
+      <div class="digest-email-form" id="digest-email-form">
+        <i class="bi bi-envelope text-primary flex-shrink-0"></i>
+        <input type="text" id="email-recipients" class="form-control form-control-sm"
+               placeholder="email1@example.com, email2@example.com"
+               value="adnan.aslam@dmclinical.com">
+        <button class="btn btn-sm btn-primary" onclick="sendDigestEmail()">
+          <i class="bi bi-send me-1"></i>Send
+        </button>
+        <button class="btn btn-sm btn-outline-secondary" onclick="toggleEmailForm()">
+          <i class="bi bi-x"></i>
+        </button>
+      </div>
+      <!-- Compare panel -->
+      <div id="compare-panel" style="display:none"></div>
+      <!-- Main digest output -->
+      <div id="digest-output">
+        <div class="empty-ph">
+          <i class="bi bi-robot display-5 d-block mb-3 text-muted"></i>
+          Click <strong>Run AI Digest</strong> to generate today's standup analysis
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ CHAT + ADO ════════ -->
+  <div class="row g-4 mb-5">
+
+    <!-- Google Chat -->
+    <div class="col-xl-4">
+      <div class="card h-100">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span><i class="bi bi-chat-square-dots me-2 text-success"></i>Google Chat</span>
+          <div class="d-flex align-items: center; gap-2">
+            <span id="chat-source" class="badge bg-success rounded-pill d-none">live</span>
+            <span id="chat-count" class="badge bg-secondary rounded-pill">—</span>
+          </div>
+        </div>
+        <div class="card-body p-3" style="max-height:520px; overflow-y:auto;">
+          <div id="chat-panel">
+            <div class="loading-ph"><div class="spinner-border text-primary"></div></div>
+          </div>
+          <div class="text-end mt-2">
+            <small class="text-muted" id="chat-ts"></small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ADO Board -->
+    <div class="col-xl-8">
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span>
+            <i class="bi bi-kanban me-2 text-primary"></i>Azure DevOps —
+            <span id="sprint-label" class="fw-semibold">{{ sprint }}</span>
+            <button class="btn btn-link btn-sm p-0 ms-1 text-primary" onclick="openSprintPicker()" title="Switch sprint">
+              <i class="bi bi-chevron-down" style="font-size:.75rem"></i>
+            </button>
+          </span>
+          <div class="d-flex align-items-center gap-2">
+            <span id="ado-count" class="badge bg-primary rounded-pill">—</span>
+            <!-- Schedule reminders clock button -->
+            <button class="btn btn-sm btn-outline-secondary" onclick="openScheduleModal()" title="Scheduled reminders">
+              <i class="bi bi-clock"></i>
+            </button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="openNotifySetup()" title="Configure who receives notifications">
+              <i class="bi bi-gear"></i>
+            </button>
+            <button class="btn btn-sm btn-outline-success" onclick="notifyAll()" id="notify-btn" title="Send sprint task reminders to all assignees via Google Chat DM">
+              <i class="bi bi-send me-1"></i>Notify Team
+            </button>
+          </div>
+        </div>
+        <div class="card-body p-3">
+
+          <!-- Filters -->
+          <div class="filter-bar d-flex flex-wrap gap-2 mb-3">
+            <input id="f-search" type="text" class="form-control form-control-sm"
+                   placeholder="Search title…" style="max-width:200px">
+            <select id="f-assignee" class="form-select form-select-sm" style="max-width:160px">
+              <option value="">All Assignees</option>
+            </select>
+            <select id="f-state" class="form-select form-select-sm" style="max-width:130px">
+              <option value="">All States</option>
+              <option>Active</option><option>Proposed</option>
+              <option>In QA</option><option>Resolved</option><option>Closed</option>
+            </select>
+            <select id="f-type" class="form-select form-select-sm" style="max-width:140px">
+              <option value="">All Types</option>
+            </select>
+            <button class="btn btn-sm btn-outline-secondary ms-auto" onclick="clearFilters()">
+              <i class="bi bi-x-circle me-1"></i>Clear
+            </button>
+          </div>
+
+          <!-- Table -->
+          <div style="max-height:450px; overflow-y:auto; border-radius:8px; border:1px solid #eee;">
+            <table class="table table-hover ado-table mb-0">
+              <thead>
+                <tr>
+                  <th style="width:90px">ID</th>
+                  <th style="width:40px"></th>
+                  <th>Title</th>
+                  <th style="width:140px">Assignee</th>
+                  <th style="width:130px">State</th>
+                  <th style="width:40px"></th>
+                </tr>
+              </thead>
+              <tbody id="ado-tbody">
+                <tr><td colspan="6">
+                  <div class="loading-ph"><div class="spinner-border text-primary"></div></div>
+                </td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="mt-2 text-end">
+            <small class="text-muted" id="ado-filter-count"></small>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /row -->
+
+  <!-- ════════ PR REVIEW ════════ -->
+  <div class="row g-4 mb-5">
+    <div class="col-12">
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div class="d-flex align-items-center gap-2">
+            <span><i class="bi bi-git me-2 text-danger"></i>AI PR Review</span>
+            <span id="pr-auto-badge" class="badge bg-success d-none" title="Auto-review is active">
+              <i class="bi bi-robot me-1"></i>Auto
+            </span>
+            <span id="pr-count" class="badge bg-danger rounded-pill d-none"></span>
+          </div>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <small class="text-muted" id="pr-last-run"></small>
+            <small class="text-muted" id="pr-next-run"></small>
+            <button class="btn btn-sm btn-outline-secondary" onclick="openPRScheduleModal()" title="Auto-review settings">
+              <i class="bi bi-gear"></i>
+            </button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="loadPRs()" id="pr-fetch-btn">
+              <i class="bi bi-arrow-repeat me-1"></i>Refresh
+            </button>
+            <button class="btn btn-sm btn-outline-danger" onclick="prRunNow()" id="pr-run-now-btn" title="Trigger an immediate review pass now">
+              <i class="bi bi-play-fill me-1"></i>Run Now
+            </button>
+          </div>
+        </div>
+        <div class="card-body p-3">
+          <div id="pr-panel">
+            <div class="loading-ph"><div class="spinner-border text-danger"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div><!-- /pr row -->
+
+</div><!-- /container -->
+
+<!-- ════════ TICKET DETAIL SIDE PANEL ════════ -->
+<div id="ticket-panel-overlay" onclick="closeTicketPanel()"></div>
+<div id="ticket-panel">
+  <div class="tp-header">
+    <span class="fw-semibold" id="tp-id-label">Ticket</span>
+    <div class="d-flex gap-2 align-items-center">
+      <a id="tp-ado-link" href="#" target="_blank" class="btn btn-sm btn-outline-light">
+        <i class="bi bi-box-arrow-up-right me-1"></i>Open in ADO
+      </a>
+      <button class="btn btn-sm btn-light btn-close" onclick="closeTicketPanel()" title="Close"></button>
+    </div>
+  </div>
+  <div class="tp-body" id="tp-body">
+    <div class="loading-ph"><div class="spinner-border text-primary"></div></div>
+  </div>
+</div>
+
+<!-- Notification Setup Modal -->
+<div class="modal fade" id="notifySetupModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title mb-0"><i class="bi bi-gear me-2"></i>Notification Setup</h6>
+        <div class="d-flex align-items-center gap-2 ms-auto me-2">
+          <button class="btn btn-sm btn-outline-primary" onclick="syncNames(this)" id="sync-names-btn"
+                  title="Pull real display names from Google Chat members API">
+            <i class="bi bi-arrow-repeat me-1"></i>Sync Names from Chat
+          </button>
+        </div>
+        <button type="button" class="btn-close btn-sm" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-0">
+        <div class="px-3 py-2 bg-warning-subtle border-bottom small text-warning-emphasis">
+          <i class="bi bi-exclamation-triangle me-1"></i>
+          Use <strong>Send Test</strong> to verify each mapping before using Notify. The right person must confirm they received the test message.
+        </div>
+        <div id="notify-map-body">
+          <div class="loading-ph p-4"><div class="spinner-border text-primary"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Name mapping modal -->
+<div class="modal fade" id="nameModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title mb-0"><i class="bi bi-person-fill me-2"></i>Name this person</h6>
+        <button type="button" class="btn-close btn-sm" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body py-3">
+        <p class="text-muted small mb-2" id="modal-uid-label"></p>
+        <input type="text" class="form-control" id="modal-name-input" placeholder="Full name…">
+      </div>
+      <div class="modal-footer py-2">
+        <button class="btn btn-sm btn-primary" onclick="saveName()">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PR Auto-Review Schedule Modal -->
+<div class="modal fade" id="prScheduleModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title mb-0"><i class="bi bi-robot me-2"></i>PR Auto-Review</h6>
+        <button type="button" class="btn-close btn-sm" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="pr-schedule-modal-body">
+        <div class="loading-ph"><div class="spinner-border text-danger"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Sprint Picker Modal -->
+<div class="modal fade" id="sprintModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title mb-0"><i class="bi bi-kanban me-2 text-primary"></i>Select Sprint</h6>
+        <button type="button" class="btn-close btn-sm" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-3" id="sprint-modal-body">
+        <div class="loading-ph"><div class="spinner-border text-primary"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Scheduled Reminders Modal -->
+<div class="modal fade" id="scheduleModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title mb-0"><i class="bi bi-clock me-2"></i>Scheduled Reminders</h6>
+        <button type="button" class="btn-close btn-sm" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="schedule-modal-body">
+        <div class="loading-ph"><div class="spinner-border text-primary"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// ══════════════════════════════════════════════════════
+// Constants
+// ══════════════════════════════════════════════════════
+const TEAM  = ['Abdullah Ijaz', 'Hammad Sami', 'Zainulabdeen'];
+const ADO_BASE = 'https://dev.azure.com/millsoft0745/ComTrak%20-%20Backlog/_workitems/edit/';
+
+const STATE_COLOR = {
+  'Active':   'success',
+  'Proposed': 'secondary',
+  'In QA':    'warning',
+  'Resolved': 'info',
+  'Closed':   'dark',
+  'Done':     'success',
+  'Removed':  'danger',
+};
+
+const TYPE_ICON = {
+  'User Story': 'bi-journal-richtext text-primary',
+  'Task':       'bi-check2-square text-secondary',
+  'Bug':        'bi-bug-fill text-danger',
+  'Feature':    'bi-lightning-fill text-warning',
+  'Epic':       'bi-collection text-purple',
+  'Test Case':  'bi-clipboard-check text-info',
+};
+
+const ALL_STATES = ['Proposed','Active','In QA','Resolved','Closed','Done'];
+
+const KW_ALERT_WORDS = ['blocked', 'crash', 'crashed', 'urgent', "can't deploy", 'error', 'failed', 'broken'];
+
+let adoAll = [];        // full ADO dataset
+let _burnChart = null;  // Chart.js instance
+let _blockerAges = {};  // key -> days, set when digest loads
+
+// ══════════════════════════════════════════════════════
+// Boot
+// ══════════════════════════════════════════════════════
+const CHAT_POLL_MS = 60_000;
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadAll();
+  ['f-search','f-assignee','f-state','f-type'].forEach(id =>
+    document.getElementById(id).addEventListener('input', applyFilters)
+  );
+  setInterval(async () => {
+    await fetch('/api/cache/clear', { method: 'POST' });
+    loadChat(true);
+  }, CHAT_POLL_MS);
+
+  // Poll agent events every 90 seconds (matches backend reactive check interval)
+  setInterval(loadEvents, 90_000);
+
+  // ADO link delegation — intercept clicks on .ado-link
+  document.getElementById('ado-tbody').addEventListener('click', e => {
+    const link = e.target.closest('.ado-link');
+    if (!link) return;
+    e.preventDefault();
+    // Extract ticket ID from href or data
+    const href = link.getAttribute('href') || '';
+    const m = href.match(/\/(\d+)$/) || link.textContent.match(/#?(\d+)/);
+    if (m) openTicketPanel(m[1]);
+  });
+
+  // Name modal Enter key
+  document.getElementById('modal-name-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') saveName();
+  });
+});
+
+async function loadAll(btn) {
+  const icon = document.getElementById('refresh-icon');
+  if (btn)  btn.disabled = true;
+  if (icon) icon.classList.add('spinning');
+  await fetch('/api/cache/clear', { method: 'POST' });
+  await Promise.all([loadChat(), loadAdo(), loadAttendance(), loadPRsAuto(), loadEvents()]);
+  if (btn)  btn.disabled = false;
+  if (icon) icon.classList.remove('spinning');
+}
+
+// ══════════════════════════════════════════════════════
+// Attendance
+// ══════════════════════════════════════════════════════
+async function loadAttendance() {
+  const pills = document.getElementById('attendance-pills');
+  try {
+    const data = await fetchJSON('/api/attendance');
+    const people = Array.isArray(data) ? data : (data.attendance || []);
+    if (!people.length) {
+      pills.innerHTML = '<span class="text-muted small fst-italic">No attendance data</span>';
+      return;
+    }
+    pills.innerHTML = people.map(p => {
+      const status = (p.status || 'out').toLowerCase();
+      const cls = status === 'in' ? 'in' : status === 'wfh' ? 'wfh' : 'out';
+      const timeHtml = p.punch_in
+        ? `<span class="att-time">${esc(p.punch_in)}</span>`
+        : '';
+      return `<span class="att-pill ${cls}">
+        <span class="att-dot ${cls}"></span>
+        ${esc(p.name)}${timeHtml}
+      </span>`;
+    }).join('');
+  } catch (e) {
+    pills.innerHTML = '<span class="text-muted small">Attendance unavailable</span>';
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// Google Chat
+// ══════════════════════════════════════════════════════
+function highlightKeywords(text) {
+  // Escape HTML first, then wrap keywords
+  let safe = esc(text);
+  KW_ALERT_WORDS.forEach(kw => {
+    const re = new RegExp('(' + kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+    safe = safe.replace(re, '<mark class="kw-alert">$1</mark>');
+  });
+  return safe;
+}
+
+async function loadChat(silent = false) {
+  const panel = document.getElementById('chat-panel');
+  if (!silent) panel.innerHTML = spinner();
+
+  try {
+    const { status, messages, live, error } = await fetchJSON('/api/chat');
+    document.getElementById('chat-count').textContent = messages.length;
+    document.getElementById('s-chat').textContent = messages.length;
+
+    if (live) {
+      document.getElementById('chat-source').classList.remove('d-none');
+    }
+
+    if (!messages.length) {
+      panel.innerHTML = emptyPh('bi-chat-x', 'No standup messages today yet');
+      return;
+    }
+
+    const posters = new Set(messages.map(m => m.sender));
+    const absent  = TEAM.filter(n => !posters.has(n));
+
+    let html = absent.length
+      ? `<div class="alert alert-warning py-2 small mb-3">
+           <i class="bi bi-exclamation-triangle me-1"></i>
+           No update from: <strong>${absent.join(', ')}</strong>
+         </div>`
+      : '';
+
+    // Group by space, sorted by most recent message
+    const bySpace = {};
+    messages.forEach(m => {
+      const key = m.space || 'General';
+      if (!bySpace[key]) bySpace[key] = [];
+      bySpace[key].push(m);
+    });
+
+    const sortedSpaces = Object.entries(bySpace).sort(([, a], [, b]) => {
+      const tA = a[a.length - 1].time || '';
+      const tB = b[b.length - 1].time || '';
+      return tB.localeCompare(tA);
+    });
+
+    sortedSpaces.forEach(([spaceName, msgs], idx) => {
+      const gid = `sg-${idx}`;
+      const isDM = spaceName.startsWith('DM —') || spaceName.startsWith('DM -') || spaceName.startsWith('DM –');
+      const dmReplyId = `dm-reply-${idx}`;
+      // Extract the person name for DM reply: strip "DM — " / "DM - " prefix
+      const dmPersonName = isDM ? spaceName.replace(/^DM\s*[—–\-]+\s*/i, '').trim() : '';
+
+      html += `
+        <div class="space-group-label" onclick="toggleSpace('${gid}', this)">
+          <span class="sg-left">
+            <i class="bi bi-hash"></i>${esc(spaceName)}
+            <span class="badge bg-secondary rounded-pill">${msgs.length}</span>
+          </span>
+          <div class="d-flex align-items-center gap-2" onclick="event.stopPropagation()">
+            ${isDM ? `<button class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:.72rem"
+              onclick="toggleDmReply('${dmReplyId}')"><i class="bi bi-reply me-1"></i>Reply</button>` : ''}
+            <i class="bi bi-chevron-down sg-chevron"></i>
+          </div>
+        </div>`;
+
+      if (isDM) {
+        html += `
+        <div class="dm-reply-row" id="${dmReplyId}" style="display:none">
+          <input type="text" class="form-control form-control-sm"
+                 placeholder="Type a message…" id="${dmReplyId}-input">
+          <button class="btn btn-sm btn-primary"
+                  onclick="sendDmReply('${esc(dmPersonName)}', '${dmReplyId}')">
+            <i class="bi bi-send me-1"></i>Send
+          </button>
+          <button class="btn btn-sm btn-outline-secondary"
+                  onclick="toggleDmReply('${dmReplyId}')"><i class="bi bi-x"></i></button>
+        </div>`;
+      }
+
+      html += `<div class="space-messages" id="${gid}">`;
+
+      msgs.forEach(m => {
+        const isTeam    = TEAM.some(n => m.sender.includes(n.split(' ')[0]));
+        const isUnknown = m.sender.startsWith('Unknown');
+        const t = m.time ? new Date(m.time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '';
+        const nameHtml  = isUnknown
+          ? `<span class="c-name text-warning" style="cursor:pointer" onclick="openNameModal('${esc(m.sender_id || '')}','${esc(m.sender)}')" title="Click to name this person">
+               ${esc(m.sender)} <i class="bi bi-pencil-fill" style="font-size:.7rem"></i>
+             </span>`
+          : `<span class="c-name">${esc(m.sender)}</span>`;
+        html += `
+          <div class="chat-bubble ${isTeam ? 'team' : ''}">
+            <div class="d-flex justify-content-between align-items-baseline">
+              ${nameHtml}
+              <span class="c-time">${t}</span>
+            </div>
+            <div class="c-text">${highlightKeywords(m.message || '')}</div>
+          </div>`;
+      });
+
+      html += `</div>`; // close space-messages
+    });
+    panel.innerHTML = html;
+
+  } catch (e) {
+    if (!silent) panel.innerHTML = errAlert(e);
+  } finally {
+    document.getElementById('chat-ts').textContent =
+      'Updated ' + new Date().toLocaleTimeString();
+  }
+}
+
+function toggleDmReply(replyId) {
+  const row = document.getElementById(replyId);
+  if (!row) return;
+  const isOpen = row.style.display !== 'none';
+  row.style.display = isOpen ? 'none' : 'flex';
+  if (!isOpen) {
+    const input = document.getElementById(replyId + '-input');
+    if (input) setTimeout(() => input.focus(), 60);
+  }
+}
+
+async function sendDmReply(personName, replyId) {
+  const input = document.getElementById(replyId + '-input');
+  const message = input ? input.value.trim() : '';
+  if (!message) return;
+
+  const sendBtn = input.nextElementSibling;
+  const origHtml = sendBtn ? sendBtn.innerHTML : '';
+  if (sendBtn) { sendBtn.disabled = true; sendBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>'; }
+
+  try {
+    const res = await fetchJSON('/api/dm/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: personName, message }),
+    });
+    if (res.status === 'ok') {
+      showToast(`Message sent to ${personName}`, 'success');
+      input.value = '';
+      toggleDmReply(replyId);
+    } else {
+      showToast('Send failed: ' + (res.error || 'unknown'), 'danger');
+    }
+  } catch (e) {
+    showToast('Network error: ' + e.message, 'danger');
+  } finally {
+    if (sendBtn) { sendBtn.disabled = false; sendBtn.innerHTML = origHtml; }
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// ADO Board
+// ══════════════════════════════════════════════════════
+async function loadAdo() {
+  document.getElementById('ado-tbody').innerHTML =
+    `<tr><td colspan="6">${spinner()}</td></tr>`;
+
+  try {
+    const { items, error } = await fetchJSON('/api/ado');
+    adoAll = items || [];
+
+    updateStats();
+    updateBurndownChart();
+    populateFilters();
+    applyFilters();
+
+  } catch (e) {
+    document.getElementById('ado-tbody').innerHTML =
+      `<tr><td colspan="6">${errAlert(e)}</td></tr>`;
+  }
+}
+
+function updateStats() {
+  document.getElementById('ado-count').textContent   = adoAll.length;
+  document.getElementById('s-active').textContent    = adoAll.filter(i => i.state === 'Active').length;
+  document.getElementById('s-inqa').textContent      = adoAll.filter(i => i.state === 'In QA').length;
+  document.getElementById('s-proposed').textContent  = adoAll.filter(i => i.state === 'Proposed').length;
+}
+
+function updateBurndownChart() {
+  const nActive   = adoAll.filter(i => i.state === 'Active').length;
+  const nInQA     = adoAll.filter(i => i.state === 'In QA').length;
+  const nProposed = adoAll.filter(i => i.state === 'Proposed').length;
+  const nResolved = adoAll.filter(i => i.state === 'Resolved' || i.state === 'Done').length;
+
+  // Update legend text
+  document.getElementById('burndown-legend').innerHTML = `
+    <div><span class="donut-dot" style="background:#0d6efd"></span>Active: ${nActive}</div>
+    <div><span class="donut-dot" style="background:#ffc107"></span>In QA: ${nInQA}</div>
+    <div><span class="donut-dot" style="background:#adb5bd"></span>Proposed: ${nProposed}</div>
+    <div><span class="donut-dot" style="background:#198754"></span>Resolved: ${nResolved}</div>
+  `;
+
+  const ctx = document.getElementById('burndown-chart').getContext('2d');
+  if (_burnChart) { _burnChart.destroy(); _burnChart = null; }
+
+  const total = nActive + nInQA + nProposed + nResolved;
+  _burnChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Active', 'In QA', 'Proposed', 'Resolved'],
+      datasets: [{
+        data: total ? [nActive, nInQA, nProposed, nResolved] : [1, 1, 1, 1],
+        backgroundColor: ['#0d6efd', '#ffc107', '#adb5bd', '#198754'],
+        borderWidth: 2,
+        borderColor: '#fff',
+      }],
+    },
+    options: {
+      cutout: '68%',
+      plugins: { legend: { display: false }, tooltip: { enabled: !!total } },
+      animation: { duration: 500 },
+    },
+  });
+}
+
+function populateFilters() {
+  const assignees = [...new Set(adoAll.map(i => i.assigned_to))].sort();
+  const types     = [...new Set(adoAll.map(i => i.type))].sort();
+
+  const aEl = document.getElementById('f-assignee');
+  aEl.innerHTML = '<option value="">All Assignees</option>' +
+    assignees.map(a => `<option>${esc(a)}</option>`).join('');
+
+  const tEl = document.getElementById('f-type');
+  tEl.innerHTML = '<option value="">All Types</option>' +
+    types.map(t => `<option>${esc(t)}</option>`).join('');
+}
+
+function applyFilters() {
+  const search = document.getElementById('f-search').value.toLowerCase();
+  const asn    = document.getElementById('f-assignee').value;
+  const state  = document.getElementById('f-state').value;
+  const type   = document.getElementById('f-type').value;
+
+  const filtered = adoAll.filter(i =>
+    (!search || i.title.toLowerCase().includes(search)) &&
+    (!asn    || i.assigned_to === asn) &&
+    (!state  || i.state === state) &&
+    (!type   || i.type === type)
+  );
+
+  renderTable(filtered);
+  document.getElementById('ado-filter-count').textContent =
+    filtered.length < adoAll.length ? `Showing ${filtered.length} of ${adoAll.length}` : '';
+}
+
+function clearFilters() {
+  ['f-search','f-assignee','f-state','f-type'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  applyFilters();
+}
+
+function renderTable(items) {
+  const tbody = document.getElementById('ado-tbody');
+  if (!items.length) {
+    tbody.innerHTML = `<tr><td colspan="6">${emptyPh('bi-search', 'No items match')}</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = items.map(item => {
+    const icon     = TYPE_ICON[item.type] || 'bi-card-text text-muted';
+    const stateOpts = ALL_STATES.map(s =>
+      `<option${s === item.state ? ' selected' : ''}>${s}</option>`
+    ).join('');
+
+    // Stale badge
+    const staleBadge = (item.stale_days >= 3)
+      ? `<span class="badge bg-warning text-dark ms-1" title="Not updated in ${item.stale_days} days">${item.stale_days}d</span>`
+      : '';
+
+    return `
+    <tr>
+      <td>
+        <a href="${ADO_BASE}${item.id}" class="ado-link" data-id="${item.id}">#${item.id}</a>
+        ${staleBadge}
+      </td>
+      <td><i class="bi ${icon}" title="${esc(item.type)}"></i></td>
+      <td class="title-cell">
+        <a href="${ADO_BASE}${item.id}" class="ado-link" data-id="${item.id}" title="${esc(item.title)}">
+          ${esc(item.title)}
+        </a>
+      </td>
+      <td><small>${esc(shortName(item.assigned_to))}</small></td>
+      <td>
+        <select class="state-select" data-id="${item.id}" data-orig="${esc(item.state)}"
+                onchange="updateState(${item.id}, this.value, this)">
+          ${stateOpts}
+        </select>
+      </td>
+      <td>
+        <button class="btn btn-sm btn-link p-0 text-muted notify-row-btn"
+                onclick="notifyOne('${esc(item.assigned_to)}', this)"
+                title="Send task reminder to ${esc(item.assigned_to)}">
+          <i class="bi bi-send"></i>
+        </button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════
+// ADO State Update
+// ══════════════════════════════════════════════════════
+async function updateState(id, newState, sel) {
+  const orig = sel.dataset.orig;
+  sel.classList.add('saving'); sel.disabled = true;
+
+  try {
+    const res = await fetchJSON(`/api/ado/${id}/state`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ state: newState }),
+    });
+
+    if (res.status === 'ok') {
+      sel.dataset.orig = res.state;
+      sel.style.borderColor = '#198754';
+      setTimeout(() => sel.style.borderColor = '', 1800);
+      const item = adoAll.find(i => i.id === id);
+      if (item) { item.state = res.state; updateStats(); updateBurndownChart(); }
+    } else {
+      sel.value = orig;
+      showToast('Update failed: ' + (res.error || 'unknown'), 'danger');
+    }
+  } catch (e) {
+    sel.value = orig;
+    showToast('Network error: ' + e.message, 'danger');
+  } finally {
+    sel.classList.remove('saving'); sel.disabled = false;
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// Ticket Detail Side Panel
+// ══════════════════════════════════════════════════════
+async function openTicketPanel(id) {
+  const panel   = document.getElementById('ticket-panel');
+  const overlay = document.getElementById('ticket-panel-overlay');
+  const body    = document.getElementById('tp-body');
+  const idLabel = document.getElementById('tp-id-label');
+  const adoLink = document.getElementById('tp-ado-link');
+
+  idLabel.textContent = `#${id}`;
+  adoLink.href = `${ADO_BASE}${id}`;
+  body.innerHTML = `<div class="loading-ph"><div class="spinner-border text-primary"></div></div>`;
+
+  panel.classList.add('open');
+  overlay.classList.add('open');
+
+  try {
+    const data = await fetchJSON(`/api/ado/${id}/detail`);
+    if (data.error) {
+      body.innerHTML = `<div class="alert alert-warning small">${esc(data.error)}</div>`;
+      return;
+    }
+    const d = data.detail || data;
+    const stateCls = STATE_COLOR[d.state] || 'secondary';
+    const typeIcon = TYPE_ICON[d.type] || 'bi-card-text text-muted';
+
+    // Strip HTML from description
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = d.description || '';
+    const descText = (tempDiv.textContent || tempDiv.innerText || '').trim();
+
+    body.innerHTML = `
+      <div class="tp-title">${esc(d.title || '')}</div>
+      <div class="tp-meta-row">
+        <span class="tp-label">Type</span>
+        <span><i class="bi ${typeIcon} me-1"></i>${esc(d.type || '')}</span>
+      </div>
+      <div class="tp-meta-row">
+        <span class="tp-label">State</span>
+        <span class="badge bg-${stateCls}">${esc(d.state || '')}</span>
+      </div>
+      <div class="tp-meta-row">
+        <span class="tp-label">Assignee</span>
+        <span>${esc(d.assigned_to || 'Unassigned')}</span>
+      </div>
+      ${d.tags ? `<div class="tp-meta-row"><span class="tp-label">Tags</span>
+        <span class="text-muted small">${esc(d.tags)}</span></div>` : ''}
+      <div class="tp-meta-row">
+        <span class="tp-label">Created</span>
+        <span class="text-muted small">${esc(d.created_date ? new Date(d.created_date).toLocaleDateString() : '')}</span>
+      </div>
+      <div class="tp-meta-row">
+        <span class="tp-label">Changed</span>
+        <span class="text-muted small">${esc(d.changed_date ? new Date(d.changed_date).toLocaleDateString() : '')}</span>
+      </div>
+      ${descText ? `<div class="tp-label mt-3 mb-1">Description</div><div class="tp-desc">${esc(descText)}</div>` : ''}
+    `;
+  } catch (e) {
+    body.innerHTML = errAlert(e);
+  }
+}
+
+function closeTicketPanel() {
+  document.getElementById('ticket-panel').classList.remove('open');
+  document.getElementById('ticket-panel-overlay').classList.remove('open');
+}
+
+// ══════════════════════════════════════════════════════
+// AI Digest
+// ══════════════════════════════════════════════════════
+async function runDigest() {
+  const btns = [document.getElementById('digest-btn'), document.getElementById('digest-btn2')];
+  const out  = document.getElementById('digest-output');
+  const ts   = document.getElementById('digest-ts');
+
+  btns.forEach(b => { b.disabled = true; b.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Running…'; });
+  out.innerHTML = `<div class="digest-box">Fetching live data from Google Chat and Azure DevOps…\nRunning AI analysis via Claude Code — this takes ~30 seconds.</div>`;
+  ts.textContent = '';
+
+  // Hide compare panel while regenerating
+  const comparePanel = document.getElementById('compare-panel');
+  comparePanel.style.display = 'none';
+  document.getElementById('compare-btn').classList.add('d-none');
+  document.getElementById('digest-email-btn').classList.add('d-none');
+
+  try {
+    const data = await fetchJSON('/api/digest');
+
+    if (data.status === 'ok') {
+      // Store blocker ages globally
+      _blockerAges = data.blocker_ages || {};
+      out.innerHTML = renderDigest(data.digest);
+      ts.textContent = 'Generated ' + new Date().toLocaleTimeString();
+      // Show compare + email buttons
+      document.getElementById('compare-btn').classList.remove('d-none');
+      document.getElementById('digest-email-btn').classList.remove('d-none');
+    } else {
+      out.innerHTML = `<div class="alert alert-danger small p-3">${esc(data.error)}</div>`;
+    }
+  } catch (e) {
+    out.innerHTML = errAlert(e);
+  } finally {
+    btns.forEach(b => { b.disabled = false; b.innerHTML = '<i class="bi bi-play-fill me-1"></i>Regenerate'; });
+  }
+}
+
+// ── Compare digests ──
+let _compareOpen = false;
+
+async function toggleCompare() {
+  const panel = document.getElementById('compare-panel');
+  const btn   = document.getElementById('compare-btn');
+
+  if (_compareOpen) {
+    panel.style.display = 'none';
+    btn.innerHTML = '<i class="bi bi-columns-gap me-1"></i>Compare with yesterday';
+    _compareOpen = false;
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Loading…';
+  panel.style.display = 'block';
+  panel.innerHTML = `<div class="compare-panel"><div class="loading-ph">${spinner()}</div></div>`;
+
+  try {
+    const data = await fetchJSON('/api/digest/compare');
+    if (!data.yesterday) {
+      panel.innerHTML = `<div class="compare-panel"><p class="text-muted small fst-italic mb-0">No previous digest available.</p></div>`;
+    } else {
+      panel.innerHTML = buildComparePanel(data.yesterday, data.today);
+    }
+    _compareOpen = true;
+    btn.innerHTML = '<i class="bi bi-x-lg me-1"></i>Close comparison';
+  } catch (e) {
+    panel.innerHTML = errAlert(e);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function buildComparePanel(yesterday, today) {
+  const yS = extractSections(yesterday);
+  const tS = extractSections(today || '');
+
+  const sectionKeys = ['overview', 'blockers', 'actions', 'risks'];
+  const sectionLabels = { overview: 'Overview', blockers: 'Blockers', actions: 'Actions', risks: 'Risks' };
+
+  let yHtml = '', tHtml = '';
+  let hasChanges = false;
+
+  sectionKeys.forEach(k => {
+    const yTxt = (yS[k] || '').trim();
+    const tTxt = (tS[k] || '').trim();
+    if (yTxt === tTxt) return;
+    hasChanges = true;
+    yHtml += `<div class="mb-2"><div class="compare-section-title text-warning">${sectionLabels[k]}</div>
+      <div style="white-space:pre-wrap;font-size:.82rem">${esc(yTxt || '—')}</div></div>`;
+    tHtml += `<div class="mb-2"><div class="compare-section-title text-success">${sectionLabels[k]}</div>
+      <div style="white-space:pre-wrap;font-size:.82rem">${esc(tTxt || '—')}</div></div>`;
+  });
+
+  if (!hasChanges) {
+    return `<div class="compare-panel"><p class="text-muted small fst-italic mb-0">No differences found between yesterday and today.</p></div>`;
+  }
+
+  return `<div class="compare-panel">
+    <div class="ds-section-label mb-3" style="color:#6c757d">
+      <i class="bi bi-columns-gap"></i>Digest Comparison
+    </div>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div class="compare-col yesterday">
+          <div class="compare-section-title text-warning mb-2"><i class="bi bi-clock-history me-1"></i>Yesterday</div>
+          ${yHtml || '<span class="text-muted small">No sections to show</span>'}
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="compare-col today">
+          <div class="compare-section-title text-success mb-2"><i class="bi bi-calendar-check me-1"></i>Today</div>
+          ${tHtml || '<span class="text-muted small">No sections to show</span>'}
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ── Digest email ──
+function toggleEmailForm() {
+  const form = document.getElementById('digest-email-form');
+  const isOpen = form.classList.toggle('open');
+  if (isOpen) document.getElementById('email-recipients').focus();
+}
+
+async function sendDigestEmail() {
+  const input = document.getElementById('email-recipients');
+  const raw   = input.value.trim();
+  if (!raw) { showToast('Enter at least one email address', 'warning'); return; }
+
+  const recipients = raw.split(',').map(e => e.trim()).filter(Boolean);
+  const sendBtn = input.nextElementSibling;
+  const origHtml = sendBtn.innerHTML;
+  sendBtn.disabled = true;
+  sendBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+  try {
+    const res = await fetchJSON('/api/digest/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recipients }),
+    });
+    if (res.status === 'ok') {
+      showToast(`Digest emailed to ${recipients.join(', ')}`, 'success');
+      toggleEmailForm();
+    } else {
+      showToast('Email failed: ' + (res.error || 'unknown'), 'danger');
+    }
+  } catch (e) {
+    showToast('Network error: ' + e.message, 'danger');
+  } finally {
+    sendBtn.disabled = false;
+    sendBtn.innerHTML = origHtml;
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
+// Sprint Picker
+// ══════════════════════════════════════════════════════
+async function openSprintPicker() {
+  const modal = new bootstrap.Modal(document.getElementById('sprintModal'));
+  const body  = document.getElementById('sprint-modal-body');
+  body.innerHTML = '<div class="loading-ph"><div class="spinner-border text-primary"></div></div>';
+  modal.show();
+
+  try {
+    const data = await fetchJSON('/api/sprints');
+    if (data.status !== 'ok') throw new Error(data.error);
+    const current    = data.current || '';
+    const iterations = data.iterations || [];
+
+    if (!iterations.length) {
+      body.innerHTML = '<div class="text-muted small">No iterations found in ADO.</div>';
+      return;
+    }
+
+    // Group by top-level name prefix so long lists are readable
+    const rows = iterations.map(it => {
+      const isCurrent = it.path === current;
+      const dateRange = (it.start_date && it.end_date)
+        ? `<small class="text-muted d-block">${it.start_date.slice(0,10)} → ${it.end_date.slice(0,10)}</small>`
+        : '';
+      return `<button class="list-group-item list-group-item-action py-2 px-3 ${isCurrent ? 'active' : ''}"
+                       onclick="selectSprint(${JSON.stringify(it.path)})">
+        <div class="fw-semibold" style="font-size:.87rem">${esc(it.name)}</div>
+        ${dateRange}
+        ${isCurrent ? '<span class="badge bg-primary ms-1" style="font-size:.68rem">current</span>' : ''}
+      </button>`;
+    }).join('');
+
+    body.innerHTML = `<div class="list-group list-group-flush" style="max-height:340px;overflow-y:auto">${rows}</div>`;
+  } catch (e) {
+    body.innerHTML = `<div class="alert alert-danger py-2 small">${esc(e.message)}</div>`;
+  }
+}
+
+async function selectSprint(iterationPath) {
+  try {
+    const data = await fetchJSON('/api/sprint', {
+      method:  'POST',
+      headers: {'Content-Type': 'application/json'},
+      body:    JSON.stringify({iteration: iterationPath}),
+    });
+    if (data.status !== 'ok') throw new Error(data.error);
+
+    bootstrap.Modal.getInstance(document.getElementById('sprintModal')).hide();
+    // Update the label immediately
+    document.getElementById('sprint-label').textContent = data.sprint;
+    showToast(`Switched to ${data.sprint}`, 'success');
+    // Reload ADO board with the new sprint
+    await loadAdo();
+  } catch (e) {
+    showToast('Failed to switch sprint: ' + e.message, 'danger');
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// Scheduled Reminders
+// ══════════════════════════════════════════════════════
+async function openScheduleModal() {
+  const modal = new bootstrap.Modal(document.getElementById('scheduleModal'));
+  modal.show();
+  const body = document.getElementById('schedule-modal-body');
+  body.innerHTML = '<div class="loading-ph"><div class="spinner-border text-primary"></div></div>';
+
+  try {
+    const data = await fetchJSON('/api/schedule');
+    renderScheduleModal(data);
+  } catch (e) {
+    body.innerHTML = errAlert(e);
+  }
+}
+
+function renderScheduleModal(data) {
+  const body = document.getElementById('schedule-modal-body');
+  const unavailable = data.available === false;
+
+  body.innerHTML = `
+    ${unavailable ? `<div class="alert alert-info small py-2 mb-3">
+      <i class="bi bi-info-circle me-1"></i>
+      Run: <code>pip install apscheduler</code> to enable scheduled reminders.
+    </div>` : ''}
+    <div class="mb-3 d-flex align-items-center gap-2">
+      <label class="form-label mb-0 fw-semibold">Enable reminders</label>
+      <div class="form-check form-switch ms-auto mb-0">
+        <input class="form-check-input" type="checkbox" id="sched-enabled"
+               ${data.enabled ? 'checked' : ''} ${unavailable ? 'disabled' : ''}>
+      </div>
+    </div>
+    <div class="row g-2 mb-3">
+      <div class="col-6">
+        <label class="form-label small fw-semibold">Hour (0–23)</label>
+        <input type="number" class="form-control form-control-sm" id="sched-hour"
+               min="0" max="23" value="${data.hour !== undefined ? data.hour : 9}"
+               ${unavailable ? 'disabled' : ''}>
+      </div>
+      <div class="col-6">
+        <label class="form-label small fw-semibold">Minute</label>
+        <select class="form-select form-select-sm" id="sched-minute" ${unavailable ? 'disabled' : ''}>
+          ${[0, 15, 30, 45].map(m =>
+            `<option value="${m}" ${data.minute === m ? 'selected' : ''}>${String(m).padStart(2,'0')}</option>`
+          ).join('')}
+        </select>
+      </div>
+    </div>
+    <button class="btn btn-sm btn-primary w-100" onclick="saveSchedule()" ${unavailable ? 'disabled' : ''}>
+      <i class="bi bi-save me-1"></i>Save
+    </button>
+  `;
+}
+
+async function saveSchedule() {
+  const enabled = document.getElementById('sched-enabled').checked;
+  const hour    = parseInt(document.getElementById('sched-hour').value, 10);
+  const minute  = parseInt(document.getElementById('sched-minute').value, 10);
+
+  const btn = document.querySelector('#schedule-modal-body .btn-primary');
+  const orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving…';
+
+  try {
+    const res = await fetchJSON('/api/schedule', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled, hour, minute }),
+    });
+    if (res.status === 'ok') {
+      showToast(`Schedule saved: ${enabled ? `${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')} daily` : 'disabled'}`, 'success');
+      bootstrap.Modal.getInstance(document.getElementById('scheduleModal')).hide();
+    } else {
+      showToast('Save failed: ' + (res.error || 'unknown'), 'danger');
+    }
+  } catch (e) {
+    showToast('Network error: ' + e.message, 'danger');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = orig;
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// Utilities
+// ══════════════════════════════════════════════════════
+async function fetchJSON(url, opts = {}) {
+  const r = await fetch(url, opts);
+  return r.json();
+}
+
+function esc(s) {
+  if (!s) return '';
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function shortName(n) {
+  if (!n || n === 'Unassigned') return 'Unassigned';
+  const p = n.split(' ');
+  return p.length > 1 ? `${p[0]} ${p[p.length-1][0]}.` : n;
+}
+
+function spinner() {
+  return '<div class="loading-ph"><div class="spinner-border text-primary" role="status"></div></div>';
+}
+
+function emptyPh(icon, msg) {
+  return `<div class="empty-ph"><i class="bi ${icon} display-6 d-block mb-2"></i>${esc(msg)}</div>`;
+}
+
+function errAlert(e) {
+  return `<div class="alert alert-danger small m-2">Error: ${esc(e.message || String(e))}</div>`;
+}
+
+function showToast(msg, type = 'info') {
+  const t = document.createElement('div');
+  t.className = `toast align-items-center text-bg-${type} border-0 show position-fixed bottom-0 end-0 m-3`;
+  t.style.zIndex = 9999;
+  t.innerHTML = `<div class="d-flex"><div class="toast-body">${esc(msg)}</div>
+    <button type="button" class="btn-close btn-close-white me-2 m-auto" onclick="this.closest('.toast').remove()"></button></div>`;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 4000);
+}
+
+// ══════════════════════════════════════════════════════
+// Notify
+// ══════════════════════════════════════════════════════
+let _notifySetupData = { mappings: [], chat_users: [] };
+
+async function openNotifySetup() {
+  new bootstrap.Modal(document.getElementById('notifySetupModal')).show();
+  const body = document.getElementById('notify-map-body');
+  body.innerHTML = '<div class="loading-ph p-4"><div class="spinner-border text-primary"></div></div>';
+
+  const data = await fetchJSON('/api/notify/map');
+  _notifySetupData = data;
+  renderNotifySetup(data);
+}
+
+function renderNotifySetup({ mappings, chat_users }) {
+  const body = document.getElementById('notify-map-body');
+  const opts = chat_users.map(u =>
+    `<option value="${esc(u.user_rn)}">${esc(u.name)}</option>`
+  ).join('');
+
+  body.innerHTML = `
+    <table class="table table-sm mb-0">
+      <thead class="table-light">
+        <tr>
+          <th style="width:35%">ADO Assignee</th>
+          <th>Mapped to (Google Chat user)</th>
+          <th style="width:100px"></th>
+        </tr>
+      </thead>
+      <tbody>
+        ${mappings.map(m => {
+          const mapped  = m.user_rn ? 'table-success' : 'table-warning';
+          const label   = m.user_rn
+            ? `<span class="text-success fw-semibold">${esc(m.chat_name || m.user_rn)}</span>`
+            : `<span class="text-warning">Not set</span>`;
+          return `
+          <tr class="${mapped}" id="nmrow-${esc(m.assignee)}">
+            <td class="align-middle">${esc(m.assignee)}</td>
+            <td class="align-middle">
+              <div class="d-flex align-items-center gap-2">
+                <span id="nmlabel-${esc(m.assignee)}">${label}</span>
+                <select class="form-select form-select-sm" style="max-width:220px"
+                        id="nmsel-${esc(m.assignee)}"
+                        onchange="setNotifyMap('${esc(m.assignee)}', this.value)">
+                  <option value="">— clear mapping —</option>
+                  ${opts}
+                </select>
+              </div>
+            </td>
+            <td class="align-middle text-end">
+              <button class="btn btn-sm btn-outline-primary" id="nmtest-${esc(m.assignee)}"
+                      onclick="testNotifyMap('${esc(m.assignee)}', this)"
+                      ${m.user_rn ? '' : 'disabled'}>
+                <i class="bi bi-send"></i> Test
+              </button>
+            </td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>`;
+
+  mappings.forEach(m => {
+    const sel = document.getElementById(`nmsel-${m.assignee}`);
+    if (sel && m.user_rn) sel.value = m.user_rn;
+  });
+}
+
+async function setNotifyMap(assignee, user_rn) {
+  const res = await fetchJSON(`/api/notify/map/${encodeURIComponent(assignee)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ user_rn }),
+  });
+  const label   = document.getElementById(`nmlabel-${assignee}`);
+  const testBtn = document.getElementById(`nmtest-${assignee}`);
+  const row     = document.getElementById(`nmrow-${assignee}`);
+  if (res.status === 'ok') {
+    const chatUser = _notifySetupData.chat_users.find(u => u.user_rn === user_rn);
+    const name     = chatUser ? chatUser.name : (user_rn ? user_rn : '');
+    label.innerHTML = user_rn
+      ? `<span class="text-success fw-semibold">${esc(name)}</span>`
+      : `<span class="text-warning">Not set</span>`;
+    testBtn.disabled = !user_rn;
+    row.className = user_rn ? 'table-success' : 'table-warning';
+  }
+}
+
+async function testNotifyMap(assignee, btn) {
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+  try {
+    const res = await fetchJSON(`/api/notify/test/${encodeURIComponent(assignee)}`, { method: 'POST' });
+    if (res.status === 'ok') {
+      btn.innerHTML = '<i class="bi bi-check2 text-success"></i> Sent';
+      showToast(`Test sent to mapping for "${assignee}" — ask them to confirm`, 'success');
+    } else {
+      showToast('Test failed: ' + (res.error || 'unknown'), 'danger');
+      btn.innerHTML = '<i class="bi bi-send"></i> Test';
+    }
+  } catch (e) {
+    showToast('Error: ' + e.message, 'danger');
+    btn.innerHTML = '<i class="bi bi-send"></i> Test';
+  }
+  setTimeout(() => { btn.disabled = false; btn.innerHTML = '<i class="bi bi-send"></i> Test'; }, 3000);
+}
+
+async function syncNames(btn) {
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Syncing…';
+  try {
+    const res = await fetchJSON('/api/sync-names', { method: 'POST' });
+    if (res.status === 'ok') {
+      showToast(`Synced ${res.resolved} names from Google Chat`, 'success');
+      const data = await fetchJSON('/api/notify/map');
+      _notifySetupData = data;
+      renderNotifySetup(data);
+    } else {
+      showToast('Sync failed: ' + (res.error || 'unknown'), 'danger');
+    }
+  } catch (e) {
+    showToast('Error: ' + e.message, 'danger');
+  }
+  btn.disabled = false;
+  btn.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>Sync Names from Chat';
+}
+
+async function notifyAll() {
+  const btn = document.getElementById('notify-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Sending…';
+
+  try {
+    const data = await fetchJSON('/api/notify', { method: 'POST' });
+    if (data.status === 'ok') {
+      const sent    = data.results.filter(r => r.sent).map(r => r.name);
+      const skipped = data.results.filter(r => !r.sent).map(r => `${r.name} (${r.skipped_reason})`);
+      let msg = sent.length ? `Sent to: ${sent.join(', ')}.` : 'No messages sent.';
+      if (skipped.length) msg += ` Skipped: ${skipped.join('; ')}`;
+      showToast(msg, sent.length ? 'success' : 'warning');
+    } else {
+      showToast('Notify failed: ' + (data.error || 'unknown'), 'danger');
+    }
+  } catch (e) {
+    showToast('Network error: ' + e.message, 'danger');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-send me-1"></i>Notify Team';
+  }
+}
+
+async function notifyOne(assigneeName, btn) {
+  btn.disabled = true;
+  const orig = btn.innerHTML;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+  try {
+    const data = await fetchJSON(`/api/notify/by-name/${encodeURIComponent(assigneeName)}`, { method: 'POST' });
+    if (data.status === 'ok') {
+      btn.innerHTML = '<i class="bi bi-check2 text-success"></i>';
+      setTimeout(() => { btn.innerHTML = orig; btn.disabled = false; }, 2000);
+      showToast(`Reminder sent to ${assigneeName} (${data.tasks} task${data.tasks !== 1 ? 's' : ''})`, 'success');
+      return;
+    } else {
+      showToast(`${assigneeName}: ${data.error || 'send failed'}`, 'warning');
+    }
+  } catch (e) {
+    showToast('Network error: ' + e.message, 'danger');
+  }
+  btn.innerHTML = orig;
+  btn.disabled = false;
+}
+
+// ══════════════════════════════════════════════════════
+// Space Group Toggle
+// ══════════════════════════════════════════════════════
+function toggleSpace(gid, header) {
+  const msgs = document.getElementById(gid);
+  const isCollapsed = msgs.classList.toggle('collapsed');
+  header.classList.toggle('collapsed', isCollapsed);
+}
+
+// ══════════════════════════════════════════════════════
+// Name Modal
+// ══════════════════════════════════════════════════════
+let _currentModalUid = '';
+
+function openNameModal(uid, currentDisplay) {
+  _currentModalUid = uid;
+  document.getElementById('modal-uid-label').textContent = `ID: …${uid.slice(-6)}`;
+  const input = document.getElementById('modal-name-input');
+  input.value = '';
+  new bootstrap.Modal(document.getElementById('nameModal')).show();
+  document.getElementById('nameModal').addEventListener('shown.bs.modal', () => input.focus(), { once: true });
+}
+
+async function saveName() {
+  const name = document.getElementById('modal-name-input').value.trim();
+  if (!name || !_currentModalUid) return;
+  try {
+    const res = await fetchJSON(`/api/users/${_currentModalUid}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    if (res.status === 'ok') {
+      bootstrap.Modal.getInstance(document.getElementById('nameModal')).hide();
+      showToast(`Saved: ${name}`, 'success');
+      loadChat(false);
+    } else {
+      showToast('Save failed: ' + (res.error || 'unknown'), 'danger');
+    }
+  } catch (e) {
+    showToast('Network error: ' + e.message, 'danger');
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// Digest UI Renderer
+// ══════════════════════════════════════════════════════
+const MEMBER_COLORS = { Abdullah:'#0d6efd', Hammad:'#198754', Zain:'#6f42c1', Adnan:'#0dcaf0', Saad:'#20c997' };
+function memberColor(n) { return MEMBER_COLORS[(n||'').split(' ')[0]] || '#6c757d'; }
+function initials(n)    { return (n||'').split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase(); }
+
+function extractSections(raw) {
+  const defs = [
+    ['overview',     /^Overview:/m],
+    ['team',         /^Team status:/m],
+    ['blockers',     /^Blockers:/m],
+    ['dependencies', /^Dependencies:/m],
+    ['actions',      /^Your action items/m],
+    ['risks',        /^Risks:/m],
+    ['ready',        /^Ready for review/m],
+    ['ado',          /^ADO Sprint highlights:/m],
+  ];
+  const s = {};
+  defs.forEach(([key, pat], i) => {
+    const m = raw.match(pat);
+    if (!m) return;
+    const from = raw.indexOf('\n', m.index) + 1;
+    let to = raw.length;
+    for (let j = i+1; j < defs.length; j++) {
+      const m2 = raw.match(defs[j][1]);
+      if (m2 && m2.index > m.index) { to = m2.index; break; }
+    }
+    s[key] = raw.slice(from, to).replace(/^={4,}.*$/gm,'').trim();
+  });
+  return s;
+}
+
+function parseTeamMembers(text) {
+  return text.split(/\n\s*\n/).map(block => {
+    const lines = block.split('\n').map(l=>l.trim()).filter(Boolean);
+    if (!lines.length) return null;
+    const m = lines[0].match(/^(.+?)\s{3,}(.*)/);
+    const name = m ? m[1].trim() : lines[0];
+    const statuses = (m && m[2]) ? [m[2].trim()] : [];
+    let todayParts = [], inToday = false;
+    lines.slice(1).forEach(l => {
+      if (/^Today:/i.test(l)) { inToday = true; todayParts.push(l.replace(/^Today:\s*/i,'')); }
+      else if (inToday)        { todayParts.push(l); }
+      else                     { statuses.push(l); }
+    });
+    return { name, status: statuses.join(' '), today: todayParts.join(' ') };
+  }).filter(Boolean);
+}
+
+function dsCard(icon, color, title, body) {
+  return `<div class="ds-card"><div class="ds-section-label" style="color:${color}">
+    <i class="bi ${icon}"></i>${title}</div>${body}</div>`;
+}
+const nonePh = (t='None') => `<div class="none-ph">${esc(t)}</div>`;
+
+function collectItems(text, startPrefix) {
+  const items = [];
+  let cur = '';
+  text.split('\n').forEach(l => {
+    const t = l.trim();
+    if (t.startsWith(startPrefix)) { if (cur) items.push(cur); cur = t; }
+    else if (cur && t)              { cur += ' ' + t; }
+  });
+  if (cur) items.push(cur);
+  return items;
+}
+
+function buildBlockers(text) {
+  const items = collectItems(text, '!!');
+  if (!items.length || items[0].toLowerCase().startsWith('none'))
+    return dsCard('bi-exclamation-triangle-fill','#dc3545','Blockers', nonePh());
+
+  const body = items.map(item => {
+    const lm = item.match(/!!\s*\[(HIGH|MEDIUM|LOW)\]/i);
+    const level = lm ? lm[1].toLowerCase() : 'medium';
+    const txt = item.replace(/!!\s*\[(?:HIGH|MEDIUM|LOW)\]\s*/i,'').trim();
+    const badge = {
+      high:   `<span class="badge bg-danger me-1">HIGH</span>`,
+      medium: `<span class="badge bg-warning text-dark me-1">MED</span>`,
+      low:    `<span class="badge bg-info text-dark me-1">LOW</span>`,
+    }[level] || '';
+
+    // Blocker aging: match blocker text against _blockerAges keys (substring match)
+    let ageBadge = '';
+    const ageKey = Object.keys(_blockerAges).find(k => txt.toLowerCase().includes(k.toLowerCase()) || k.toLowerCase().includes(txt.toLowerCase().slice(0,20)));
+    if (ageKey && _blockerAges[ageKey] > 0) {
+      ageBadge = `<span class="badge bg-secondary ms-1">${_blockerAges[ageKey]}d open</span>`;
+    }
+
+    return `<div class="blocker-card ${level}">${badge}${esc(txt)}${ageBadge}</div>`;
+  }).join('');
+
+  return dsCard('bi-exclamation-triangle-fill','#dc3545','Blockers', body);
+}
+
+function buildActions(text) {
+  const items = collectItems(text, '[');
+  if (!items.length) return dsCard('bi-check2-square','#198754','Your Action Items', nonePh());
+  const body = items.map(t =>
+    `<div class="action-item">
+       <i class="bi bi-square text-primary mt-1 flex-shrink-0"></i>
+       <span>${esc(t.replace(/^\[\s*\]\s*/,''))}</span>
+     </div>`
+  ).join('');
+  return dsCard('bi-check2-square','#198754','Your Action Items', body);
+}
+
+function buildDeps(text) {
+  const items = text.split('\n').map(l=>l.trim()).filter(l=>l.startsWith('>>'));
+  if (!items.length || text.trim().toLowerCase().startsWith('none'))
+    return dsCard('bi-diagram-3','#6f42c1','Dependencies', nonePh());
+  const body = items.map(l =>
+    `<div class="dep-item">
+       <i class="bi bi-arrow-right-circle-fill me-1" style="color:#6f42c1"></i>
+       ${esc(l.replace(/^>>\s*/,'').trim())}
+     </div>`
+  ).join('');
+  return dsCard('bi-diagram-3','#6f42c1','Dependencies', body);
+}
+
+function buildRisks(text) {
+  const items = collectItems(text, '!');
+  if (!items.length || items[0].toLowerCase().startsWith('none'))
+    return dsCard('bi-shield-exclamation','#fd7e14','Risks', nonePh());
+  const body = items.map(t =>
+    `<div class="risk-item">
+       <i class="bi bi-exclamation-circle-fill text-warning me-1"></i>${esc(t.replace(/^!\s*/,''))}
+     </div>`
+  ).join('');
+  return dsCard('bi-shield-exclamation','#fd7e14','Risks', body);
+}
+
+function buildReady(text) {
+  const lines = text.split('\n').map(l=>l.trim()).filter(Boolean);
+  if (!lines.length || lines.every(l=>l.toLowerCase().startsWith('none')))
+    return dsCard('bi-check-circle-fill','#198754','Ready for Review', nonePh());
+  const body = lines.map(l =>
+    `<div class="ready-item">
+       <i class="bi bi-check2-circle text-success me-1"></i>${esc(l.replace(/^\+\s+/,''))}
+     </div>`
+  ).join('');
+  return dsCard('bi-check-circle-fill','#198754','Ready for Review', body);
+}
+
+function buildAdo(text) {
+  if (!text.trim()) return dsCard('bi-kanban-fill','#0d6efd','ADO Sprint Highlights', nonePh('No data'));
+  return dsCard('bi-kanban-fill','#0d6efd','ADO Sprint Highlights',
+    `<div class="ado-highlight">${esc(text)}</div>`);
+}
+
+// ══════════════════════════════════════════════════════
+// PR Review
+// ══════════════════════════════════════════════════════
+let _prData       = [];   // open PR list from ADO
+let _prResultsMap = {};   // pr_id → cached review result
+
+function _fmtAgo(isoStr) {
+  if (!isoStr) return '';
+  const diff = Date.now() - new Date(isoStr).getTime();
+  const m = Math.floor(diff / 60000);
+  if (m < 2)   return 'just now';
+  if (m < 60)  return `${m}m ago`;
+  if (m < 1440) return `${Math.floor(m/60)}h ago`;
+  return `${Math.floor(m/1440)}d ago`;
+}
+
+// Called on page load — show cached results and load open PRs silently
+async function loadPRsAuto() {
+  // 1. Load schedule status
+  try {
+    const sch = await fetchJSON('/api/prs/schedule');
+    const badge = document.getElementById('pr-auto-badge');
+    badge.classList.toggle('d-none', !(sch.config && sch.config.enabled));
+    const lr = document.getElementById('pr-last-run');
+    const nr = document.getElementById('pr-next-run');
+    if (sch.last_run) lr.textContent = `Last run: ${_fmtAgo(sch.last_run)}`;
+    if (sch.next_run) nr.textContent = `Next: ${_fmtAgo(sch.next_run)}`;
+  } catch (_) {}
+
+  // 2. Load cached review results
+  try {
+    const res = await fetchJSON('/api/prs/results');
+    _prResultsMap = {};
+    (res.results || []).forEach(r => {
+      if (r.result) _prResultsMap[r.result.pr_id] = r;
+    });
+  } catch (_) {}
+
+  // 3. Load open PRs and merge with cached results
+  await loadPRs(true);
+}
+
+async function loadPRs(silent = false) {
+  const btn = document.getElementById('pr-fetch-btn');
+  if (!silent) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Loading…';
+    document.getElementById('pr-panel').innerHTML =
+      '<div class="loading-ph"><div class="spinner-border text-danger"></div></div>';
+  }
+
+  try {
+    const data = await fetchJSON('/api/prs');
+    if (data.status !== 'ok') throw new Error(data.error || 'Failed');
+    _prData = data.prs || [];
+    const cnt = document.getElementById('pr-count');
+    cnt.textContent = _prData.length;
+    cnt.classList.toggle('d-none', _prData.length === 0);
+    renderPRTable(_prData);
+  } catch (e) {
+    if (!silent)
+      document.getElementById('pr-panel').innerHTML =
+        `<div class="empty-ph text-danger"><i class="bi bi-exclamation-circle me-1"></i>${esc(e.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>Refresh';
+  }
+}
+
+async function prRunNow() {
+  const btn = document.getElementById('pr-run-now-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Running…';
+  showToast('PR auto-review triggered — results will appear shortly', 'info');
+  try {
+    await fetchJSON('/api/prs/schedule/run-now', { method: 'POST' });
+    // Poll for results after a delay to let Claude finish
+    setTimeout(loadPRsAuto, 15000);
+    setTimeout(loadPRsAuto, 45000);
+    setTimeout(loadPRsAuto, 90000);
+  } catch (e) {
+    showToast('Error: ' + e.message, 'danger');
+  } finally {
+    setTimeout(() => {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Run Now';
+    }, 5000);
+  }
+}
+
+async function openPRScheduleModal() {
+  const modal = new bootstrap.Modal(document.getElementById('prScheduleModal'));
+  const body  = document.getElementById('pr-schedule-modal-body');
+  body.innerHTML = '<div class="loading-ph"><div class="spinner-border text-danger"></div></div>';
+  modal.show();
+  try {
+    const data = await fetchJSON('/api/prs/schedule');
+    const cfg  = data.config || {};
+    body.innerHTML = `
+      <div class="mb-3">
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" id="prs-enabled" ${cfg.enabled ? 'checked' : ''}>
+          <label class="form-check-label" for="prs-enabled">Auto-review enabled</label>
+        </div>
+        <small class="text-muted">Claude reviews new & updated PRs automatically</small>
+      </div>
+      <div class="mb-3">
+        <label class="form-label small fw-semibold">Check interval</label>
+        <select class="form-select form-select-sm" id="prs-interval">
+          ${[1,2,4,6,8,12,24].map(h =>
+            `<option value="${h}" ${cfg.interval_hours==h?'selected':''}>${h}h</option>`
+          ).join('')}
+        </select>
+      </div>
+      <div class="mb-2 text-muted" style="font-size:.8rem">
+        ${data.last_run ? `Last run: <strong>${_fmtAgo(data.last_run)}</strong>` : 'Not run yet'}
+        ${data.next_run ? ` · Next: <strong>${_fmtAgo(data.next_run)}</strong>` : ''}
+      </div>
+      ${!data.available ? '<div class="alert alert-warning py-2 small">APScheduler not installed — pip install apscheduler</div>' : ''}
+      <button class="btn btn-sm btn-danger w-100" onclick="savePRSchedule()">
+        <i class="bi bi-check2 me-1"></i>Save
+      </button>`;
+  } catch (e) {
+    body.innerHTML = `<div class="alert alert-danger py-2">${esc(e.message)}</div>`;
+  }
+}
+
+async function savePRSchedule() {
+  const cfg = {
+    enabled:        document.getElementById('prs-enabled').checked,
+    interval_hours: parseInt(document.getElementById('prs-interval').value),
+  };
+  try {
+    await fetchJSON('/api/prs/schedule', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(cfg),
+    });
+    bootstrap.Modal.getInstance(document.getElementById('prScheduleModal')).hide();
+    showToast(`Auto-review ${cfg.enabled ? `enabled every ${cfg.interval_hours}h` : 'disabled'}`, 'success');
+    loadPRsAuto();
+  } catch (e) {
+    showToast('Save failed: ' + e.message, 'danger');
+  }
+}
+
+function renderPRTable(prs) {
+  if (!prs.length) {
+    document.getElementById('pr-panel').innerHTML =
+      '<div class="empty-ph"><i class="bi bi-check-circle text-success d-block display-5 mb-2"></i>No open PRs — all clear!</div>';
+    return;
+  }
+
+  const rows = prs.map(pr => {
+    const cached  = _prResultsMap[pr.pr_id];
+    const hasResult = cached && cached.result;
+    const approved  = hasResult && cached.result.approved;
+    const statusBadge = hasResult
+      ? (approved
+          ? `<span class="badge bg-success ms-1"><i class="bi bi-check-circle me-1"></i>Approved</span>`
+          : `<span class="badge bg-danger ms-1"><i class="bi bi-x-circle me-1"></i>Needs Changes</span>`)
+      : `<span class="badge bg-secondary ms-1">Pending</span>`;
+    const reviewedAgo = hasResult
+      ? `<small class="text-muted d-block" style="font-size:.7rem">${_fmtAgo(cached.reviewed_at)}</small>`
+      : '';
+
+    return `
+    <tr id="pr-row-${pr.pr_id}">
+      <td><span class="badge bg-secondary">${esc(pr.project)}</span></td>
+      <td><span class="text-muted small">${esc(pr.repo)}</span></td>
+      <td>
+        <a href="${esc(pr.pr_url)}" target="_blank" class="ado-link">#${pr.pr_id}</a>
+      </td>
+      <td class="title-cell" title="${esc(pr.title)}">${esc(pr.title)}</td>
+      <td><small>${esc(pr.author)}</small></td>
+      <td>
+        <div class="d-flex align-items-center gap-1 flex-wrap">
+          ${statusBadge}
+          ${hasResult ? `<button class="btn btn-sm btn-link p-0 ms-1 pr-toggle-btn" id="pr-toggle-${pr.pr_id}" onclick="togglePRDetail(${pr.pr_id})" title="Show/hide review details"><i class="bi bi-chevron-down"></i></button>` : ''}
+        </div>
+        ${reviewedAgo}
+      </td>
+      <td>
+        <button class="btn btn-sm btn-outline-danger" onclick="reviewOnePR('${esc(pr.project)}','${esc(pr.repo_id)}',${pr.pr_id})" id="pr-btn-${pr.pr_id}">
+          <i class="bi bi-robot me-1"></i>${hasResult ? 'Re-review' : 'Review'}
+        </button>
+      </td>
+    </tr>
+    <tr id="pr-result-row-${pr.pr_id}" style="display:none">
+      <td colspan="7" class="p-0">
+        <div id="pr-result-${pr.pr_id}">${hasResult ? _buildResultHTML(pr.pr_id, cached.result, cached.dry_run, cached.reviewed_at) : ''}</div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('pr-panel').innerHTML = `
+    <div style="overflow-x:auto; border-radius:8px; border:1px solid #eee;">
+      <table class="table table-hover pr-table mb-0">
+        <thead>
+          <tr>
+            <th style="width:130px">Project</th>
+            <th style="width:120px">Repo</th>
+            <th style="width:60px">PR</th>
+            <th>Title</th>
+            <th style="width:140px">Author</th>
+            <th style="width:160px">Status</th>
+            <th style="width:100px"></th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+async function reviewOnePR(project, repoId, prId) {
+  const btn = document.getElementById(`pr-btn-${prId}`);
+  const row = document.getElementById(`pr-row-${prId}`);
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+  row.classList.add('reviewing');
+
+  const dry = false;  // single-PR manual review always posts to ADO
+  try {
+    const enc  = encodeURIComponent(project);
+    const data = await fetchJSON(`/api/prs/${enc}/${repoId}/${prId}/review`, {
+      method:  'POST',
+      headers: {'Content-Type': 'application/json'},
+      body:    JSON.stringify({dry_run: dry}),
+    });
+    if (data.status !== 'ok') throw new Error(data.error || 'Review failed');
+    renderPRResult(prId, data, dry, new Date().toISOString());
+  } catch (e) {
+    document.getElementById(`pr-result-${prId}`).innerHTML =
+      `<div class="alert alert-danger m-2 py-2">${esc(e.message)}</div>`;
+    document.getElementById(`pr-result-row-${prId}`).style.display = '';
+    showToast('Review error: ' + e.message, 'danger');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-robot me-1"></i>Re-review';
+    row.classList.remove('reviewing');
+  }
+}
+
+async function reviewAllPRs() {
+  const allBtn = document.getElementById('pr-review-all-btn');
+  allBtn.disabled = true;
+  allBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Reviewing…';
+  showToast('Running AI review on all PRs — comments will be posted to ADO', 'info');
+
+  try {
+    const data = await fetchJSON('/api/prs/review-all', {
+      method:  'POST',
+      headers: {'Content-Type': 'application/json'},
+      body:    JSON.stringify({dry_run: false}),
+    });
+    if (data.status !== 'ok') throw new Error(data.error || 'Batch review failed');
+    const results = data.results || [];
+    const now = new Date().toISOString();
+    results.forEach(r => {
+      if (r.pr_id) renderPRResult(r.pr_id, r, data.dry_run, now);
+    });
+    const approved = results.filter(r => r.approved).length;
+    const rejected = results.length - approved;
+    showToast(`Review complete — ${approved} approved, ${rejected} need changes`, approved === results.length ? 'success' : 'warning');
+  } catch (e) {
+    showToast('Batch review error: ' + e.message, 'danger');
+  } finally {
+    allBtn.disabled = false;
+    allBtn.innerHTML = '<i class="bi bi-robot me-1"></i>Review All';
+  }
+}
+
+function _catColor(cat) {
+  return { security: '#dc3545', architecture: '#6f42c1', bug: '#fd7e14' }[cat] || '#6c757d';
+}
+
+function _prMeta(prId) {
+  const p = _prData.find(x => x.pr_id === prId);
+  return p ? { project: p.project, repo_id: p.repo_id } : null;
+}
+
+function _buildResultHTML(prId, r, dryRun, reviewedAt) {
+  const approved    = r.approved;
+  const confidence  = r.confidence || 0;
+  const issues      = r.issues || [];
+  const positive    = r.positive_notes || [];
+  const isQa        = r.is_qa_target === true;
+  const autoMerged  = r.auto_merged === true;
+  const manualReject = r.manually_rejected === true;
+  const dryLabel    = dryRun ? '<span class="pr-dry-run-badge ms-1">dry run</span>' : '';
+  const ageLabel    = reviewedAt ? `<small class="text-muted ms-2" style="font-size:.73rem">reviewed ${_fmtAgo(reviewedAt)}</small>` : '';
+  const qaLabel     = isQa ? `<span class="badge bg-primary ms-1"><i class="bi bi-shield-check me-1"></i>QA Target</span>` : '';
+  const mergedLabel = autoMerged ? `<span class="badge bg-success ms-1"><i class="bi bi-git me-1"></i>Auto-merged</span>` : '';
+  const rejectLabel = manualReject ? `<span class="badge bg-danger ms-1"><i class="bi bi-x-octagon me-1"></i>Manually Rejected</span>` : '';
+
+  const statusBadge = approved
+    ? `<span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Approved</span>`
+    : `<span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Needs Changes</span>`;
+
+  const meta = _prMeta(prId);
+  const rejectBtn = `<button class="btn btn-sm btn-outline-danger" id="pr-reject-${prId}"
+      onclick="rejectPR('${meta ? esc(meta.project) : ''}','${meta ? meta.repo_id : ''}', ${prId})"
+      ${!meta ? 'disabled title="Click Refresh to load PR list first"' : ''}
+      ${manualReject ? 'disabled' : ''}>
+      <i class="bi bi-x-octagon me-1"></i>${manualReject ? 'Rejected' : 'Reject PR'}
+    </button>`;
+
+  const issueCards = issues.map(i => {
+    const sev = (i.severity || 'minor').toLowerCase();
+    const cat = (i.category || '').toLowerCase();
+    const catBadge = cat ? `<span class="badge ms-1" style="background:${_catColor(cat)};font-size:.65rem">${esc(cat)}</span>` : '';
+    return `<div class="pr-issue-item ${sev}">
+      <div class="d-flex justify-content-between align-items-start mb-1">
+        <strong>${esc(i.title || '')}</strong>
+        <span class="text-nowrap"><span class="badge ${sev==='critical'?'bg-danger':sev==='major'?'bg-warning text-dark':'bg-info text-dark'}">${sev.toUpperCase()}</span>${catBadge}</span>
+      </div>
+      <div class="text-muted" style="font-size:.81rem">${esc(i.description || '')}</div>
+      ${i.suggestion ? `<div class="mt-1" style="font-size:.79rem;color:#0d6efd"><i class="bi bi-lightbulb me-1"></i>${esc(i.suggestion)}</div>` : ''}
+      ${i.file ? `<div class="mt-1"><code style="font-size:.76rem">${esc(i.file)}</code>${i.line?` <small class="text-muted">line ${i.line}</small>`:''}</div>` : ''}
+    </div>`;
+  }).join('');
+
+  const positiveCards = positive.map(n =>
+    `<div class="pr-positive-item"><i class="bi bi-hand-thumbs-up text-success me-1"></i>${esc(n)}</div>`
+  ).join('');
+
+  return `
+    <div class="pr-result-panel ${approved?'approved':'rejected'} m-2">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <div>${statusBadge}${qaLabel}${mergedLabel}${rejectLabel}${dryLabel}${ageLabel}</div>
+        <div class="d-flex align-items-start gap-3">
+          ${rejectBtn}
+          <div class="text-end" style="min-width:80px">
+            <div class="text-muted" style="font-size:.72rem">Confidence</div>
+            <div class="fw-bold" style="font-size:.85rem">${confidence}%</div>
+            <div class="pr-confidence-bar">
+              <div class="pr-confidence-fill" style="width:${confidence}%;background:${approved?'#198754':'#fd7e14'}"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="mb-2" style="font-size:.84rem;line-height:1.6">${esc(r.summary || '')}</p>
+      ${issues.length ? `<div class="mb-2"><div class="fw-semibold small mb-1 text-muted">Issues (${issues.length})</div>${issueCards}</div>` : ''}
+      ${positive.length ? `<div><div class="fw-semibold small mb-1 text-muted">Positive Notes</div>${positiveCards}</div>` : ''}
+      ${r.files_reviewed != null ? `<div class="text-muted mt-2" style="font-size:.75rem"><i class="bi bi-files me-1"></i>${r.files_reviewed} file(s) reviewed</div>` : ''}
+    </div>`;
+}
+
+function renderPRResult(prId, r, dryRun, reviewedAt) {
+  _prResultsMap[prId] = { result: r, dry_run: dryRun, reviewed_at: reviewedAt || new Date().toISOString() };
+  document.getElementById(`pr-result-${prId}`).innerHTML = _buildResultHTML(prId, r, dryRun, reviewedAt);
+  document.getElementById(`pr-result-row-${prId}`).style.display = '';
+
+  // Update the status column in the table row
+  const statusCell = document.querySelector(`#pr-row-${prId} td:nth-child(6)`);
+  if (statusCell) {
+    const approved = r.approved;
+    statusCell.innerHTML =
+      `<div class="d-flex align-items-center gap-1 flex-wrap">` +
+      (approved
+        ? `<span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Approved</span>`
+        : `<span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Needs Changes</span>`) +
+      `<button class="btn btn-sm btn-link p-0 ms-1 pr-toggle-btn" id="pr-toggle-${prId}" onclick="togglePRDetail(${prId})" title="Show/hide review details"><i class="bi bi-chevron-down"></i></button>` +
+      `</div><small class="text-muted d-block" style="font-size:.7rem">just now</small>`;
+  }
+  const btn = document.getElementById(`pr-btn-${prId}`);
+  if (btn) btn.innerHTML = '<i class="bi bi-robot me-1"></i>Re-review';
+
+  // Auto-expand the detail panel on fresh review
+  togglePRDetail(prId, true);
+}
+
+async function rejectPR(project, repoId, prId) {
+  if (!project || !repoId) {
+    showToast('PR list not loaded — click Refresh, then try again', 'danger');
+    return;
+  }
+  if (!confirm(`Reject PR #${prId}?\n\nThis casts a formal "Rejected" vote in Azure DevOps and posts a comment on every flagged file/line. The PR stays open for the author to fix — nothing is merged or closed.`)) {
+    return;
+  }
+  const btn = document.getElementById(`pr-reject-${prId}`);
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>'; }
+  try {
+    const enc  = encodeURIComponent(project);
+    const data = await fetchJSON(`/api/prs/${enc}/${repoId}/${prId}/reject`, { method: 'POST' });
+    if (data.status !== 'ok') throw new Error(data.error || 'Reject failed');
+    renderPRResult(prId, data.result, false, new Date().toISOString());
+    showToast(`PR #${prId} rejected — ${data.issues_commented || 0} issue comment(s) posted`, 'warning');
+  } catch (e) {
+    showToast('Reject failed: ' + e.message, 'danger');
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-x-octagon me-1"></i>Reject PR'; }
+  }
+}
+
+function togglePRDetail(prId, forceOpen) {
+  const row    = document.getElementById(`pr-result-row-${prId}`);
+  const icon   = document.querySelector(`#pr-toggle-${prId} i`);
+  if (!row) return;
+  const isOpen = row.style.display !== 'none';
+  const open   = forceOpen !== undefined ? forceOpen : !isOpen;
+  row.style.display = open ? '' : 'none';
+  if (icon) {
+    icon.className = open ? 'bi bi-chevron-up' : 'bi bi-chevron-down';
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// Digest UI Renderer
+// ══════════════════════════════════════════════════════
+function renderDigest(raw) {
+  const sec = extractSections(raw);
+  if (Object.keys(sec).length < 2) return `<div class="digest-box">${esc(raw)}</div>`;
+
+  const dm = raw.match(/DAILY STANDUP DIGEST\s+[—–\-]+\s+(.+)/);
+  let h = `<div class="digest-ui">`;
+
+  if (dm) h += `<p class="text-muted small mb-2"><i class="bi bi-calendar3 me-1"></i>${esc(dm[1].trim())}</p>`;
+
+  if (sec.overview)
+    h += `<div class="ds-overview mb-3">
+      <div class="ds-section-label mb-1" style="color:#0d6efd"><i class="bi bi-info-circle-fill"></i>Overview</div>
+      ${esc(sec.overview)}
+    </div>`;
+
+  if (sec.team) {
+    const members = parseTeamMembers(sec.team);
+    if (members.length) {
+      h += `<div class="mb-3">
+        <div class="ds-section-label" style="color:#198754"><i class="bi bi-people-fill"></i>Team Status</div>
+        <div class="row g-2">`;
+      members.forEach(m => {
+        const c = memberColor(m.name);
+        h += `<div class="col-12 col-md-4"><div class="tm-card" style="border-left-color:${c}">
+          <div class="d-flex gap-2">
+            <div class="tm-avatar" style="background:${c}">${esc(initials(m.name))}</div>
+            <div class="flex-grow-1">
+              <div class="tm-name">${esc(m.name)}</div>
+              <div class="tm-status">${esc(m.status)}</div>
+              ${m.today ? `<div class="tm-today"><i class="bi bi-arrow-right-short"></i>${esc(m.today)}</div>` : ''}
+            </div>
+          </div>
+        </div></div>`;
+      });
+      h += `</div></div>`;
+    }
+  }
+
+  h += `<div class="row g-3 mb-3">
+    <div class="col-md-6">${buildBlockers(sec.blockers||'')}</div>
+    <div class="col-md-6">${buildActions(sec.actions||'')}</div>
+  </div>`;
+
+  h += `<div class="row g-3 mb-3">
+    <div class="col-md-6">${buildDeps(sec.dependencies||'')}</div>
+    <div class="col-md-6">${buildRisks(sec.risks||'')}</div>
+  </div>`;
+
+  h += `<div class="row g-3">
+    <div class="col-md-4">${buildReady(sec.ready||'')}</div>
+    <div class="col-md-8">${buildAdo(sec.ado||'')}</div>
+  </div>`;
+
+  return h + '</div>';
+}
+
+
+// ══════════════════════════════════════════════════════
+// Agent Activity Feed
+// ══════════════════════════════════════════════════════
+const EVENT_ICON = {
+  keyword_alert: 'bi-exclamation-triangle-fill text-warning',
+  stale_task:    'bi-hourglass-split text-danger',
+  silent_member: 'bi-person-dash text-secondary',
+  sprint_risk:   'bi-graph-down-arrow text-danger',
+  pr_stale:      'bi-git text-warning',
+};
+
+async function loadEvents() {
+  try {
+    const data = await fetchJSON('/api/events?days=2');
+    const events = data.events || [];
+    const unread = events.filter(e => !e.acknowledged).length;
+
+    const badge = document.getElementById('event-unread-badge');
+    badge.textContent = unread;
+    badge.classList.toggle('d-none', unread === 0);
+
+    const panel = document.getElementById('events-panel');
+    if (!events.length) {
+      panel.innerHTML = '<div class="empty-ph" style="padding:20px 0"><i class="bi bi-shield-check text-success me-2"></i>No alerts in the last 48h — all clear</div>';
+      return;
+    }
+
+    panel.innerHTML = events.map(ev => {
+      const icon = EVENT_ICON[ev.type] || 'bi-info-circle';
+      const cls  = ev.acknowledged ? `event-item ${ev.severity} acked` : `event-item ${ev.severity}`;
+      const ts   = ev.ts ? _fmtAgo(ev.ts) : '';
+      return `<div class="${cls}" id="ev-${ev.id}">
+        <i class="bi ${icon} event-icon"></i>
+        <div class="flex-grow-1">
+          <div class="d-flex justify-content-between">
+            <div class="event-title">${esc(ev.title)}</div>
+            <div class="event-ts">${ts}</div>
+          </div>
+          ${ev.detail ? `<div class="event-detail">${esc(ev.detail)}</div>` : ''}
+          ${ev.action_taken ? `<div class="event-action"><i class="bi bi-robot me-1"></i>${esc(ev.action_taken)}</div>` : ''}
+        </div>
+        ${!ev.acknowledged ? `<button class="btn btn-link btn-sm p-0 text-muted flex-shrink-0" onclick="ackEvent('${ev.id}')" title="Acknowledge"><i class="bi bi-x-lg"></i></button>` : ''}
+      </div>`;
+    }).join('');
+
+    document.getElementById('reactive-status').textContent =
+      `${events.length} event(s) · last 48h`;
+  } catch (e) {
+    document.getElementById('events-panel').innerHTML =
+      `<div class="empty-ph text-danger">${esc(e.message)}</div>`;
+  }
+}
+
+async function ackEvent(id) {
+  const el = document.getElementById(`ev-${id}`);
+  if (el) el.classList.add('acked');
+  await fetchJSON(`/api/events/${id}/ack`, { method: 'POST' });
+  await loadEvents();
+}
+
+async function ackAllEvents() {
+  const data = await fetchJSON('/api/events?days=2');
+  const ids  = (data.events || []).filter(e => !e.acknowledged).map(e => e.id);
+  await Promise.all(ids.map(id => fetchJSON(`/api/events/${id}/ack`, { method: 'POST' })));
+  await loadEvents();
+}
+
+async function triggerReactiveCheck() {
+  const btn = document.getElementById('reactive-run-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Checking…';
+  showToast('Running all reactive checks…', 'info');
+  try {
+    await fetchJSON('/api/events/run-now', { method: 'POST' });
+    setTimeout(loadEvents, 8000);
+    setTimeout(loadEvents, 20000);
+  } catch (e) {
+    showToast('Error: ' + e.message, 'danger');
+  } finally {
+    setTimeout(() => {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Check Now';
+    }, 5000);
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// NL Command Interface
+// ══════════════════════════════════════════════════════
+let _cmdOpen = false;
+
+function toggleCmd() {
+  _cmdOpen = !_cmdOpen;
+  document.getElementById('cmd-panel').classList.toggle('open', _cmdOpen);
+  if (_cmdOpen) {
+    document.getElementById('cmd-input').focus();
+    // Show welcome if first open
+    const msgs = document.getElementById('cmd-messages');
+    if (!msgs.children.length) {
+      _appendAgentMsg("Hi! I'm your AI team assistant. Ask me anything or give me a command.\n\nTry: *\"Who's blocking the release?\"* or *\"Remind Hammad about his open tasks\"*");
+    }
+  }
+}
+
+function _appendUserMsg(text) {
+  const el = document.createElement('div');
+  el.className = 'cmd-msg user';
+  el.textContent = text;
+  document.getElementById('cmd-messages').appendChild(el);
+  _scrollCmdToBottom();
+  return el;
+}
+
+function _appendAgentMsg(text, actions = []) {
+  const el = document.createElement('div');
+  el.className = 'cmd-msg agent';
+  // Render simple markdown: bold, code, newlines
+  let html = esc(text)
+    .replace(/\*([^*]+)\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\n/g, '<br>');
+  if (actions.length) {
+    html += `<div class="cmd-actions"><i class="bi bi-lightning-fill me-1"></i>Actions: ${actions.map(a => esc(a)).join(' · ')}</div>`;
+  }
+  el.innerHTML = html;
+  document.getElementById('cmd-messages').appendChild(el);
+  _scrollCmdToBottom();
+  return el;
+}
+
+function _appendThinking() {
+  const el = document.createElement('div');
+  el.className = 'cmd-msg agent thinking';
+  el.innerHTML = '<span class="spinner-border spinner-border-sm me-2" style="width:.8rem;height:.8rem"></span>Thinking…';
+  document.getElementById('cmd-messages').appendChild(el);
+  _scrollCmdToBottom();
+  return el;
+}
+
+function _scrollCmdToBottom() {
+  const box = document.getElementById('cmd-messages');
+  box.scrollTop = box.scrollHeight;
+}
+
+async function sendCommand() {
+  const input = document.getElementById('cmd-input');
+  const text  = input.value.trim();
+  if (!text) return;
+  input.value = '';
+
+  _appendUserMsg(text);
+  const thinking = _appendThinking();
+
+  try {
+    const data = await fetchJSON('/api/command', {
+      method:  'POST',
+      headers: {'Content-Type': 'application/json'},
+      body:    JSON.stringify({message: text}),
+    });
+    thinking.remove();
+    if (data.status === 'ok') {
+      _appendAgentMsg(data.response || '(no response)', data.actions || []);
+      // If agent took real-world actions, refresh relevant panels
+      if ((data.actions || []).length > 0) {
+        setTimeout(loadEvents, 2000);
+      }
+    } else {
+      _appendAgentMsg('Error: ' + (data.error || 'unknown error'));
+    }
+  } catch (e) {
+    thinking.remove();
+    _appendAgentMsg('Network error: ' + e.message);
+  }
+}
+
+function resetCmd() {
+  document.getElementById('cmd-messages').innerHTML = '';
+  fetchJSON('/api/command', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({message: '_', reset: true}),
+  }).catch(() => {});
+  _appendAgentMsg('Conversation reset. How can I help?');
+}
+
+// ══════════════════════════════════════════════════════
+// Boot: also load events
+// ══════════════════════════════════════════════════════
+// (loadAll already calls loadPRsAuto via the earlier edit)
+</script>
+
+<!-- ════════ NL COMMAND FLOATING PANEL ════════ -->
+<div id="cmd-bubble">
+  <button id="cmd-toggle" onclick="toggleCmd()" title="AI Team Assistant">
+    <i class="bi bi-robot"></i>
+  </button>
+</div>
+<div id="cmd-panel">
+  <div class="cmd-header">
+    <div>
+      <div class="cmd-header-title"><i class="bi bi-robot me-2"></i>AI Team Assistant</div>
+      <div style="font-size:.74rem;opacity:.8">Ask anything · Give commands</div>
+    </div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-sm btn-outline-light" onclick="resetCmd()" title="New conversation" style="padding:3px 8px;font-size:.75rem">
+        <i class="bi bi-arrow-counterclockwise"></i>
+      </button>
+      <button class="btn btn-sm btn-outline-light" onclick="toggleCmd()" style="padding:3px 8px;font-size:.75rem">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+  </div>
+  <div id="cmd-messages"></div>
+  <div class="cmd-input-row">
+    <input type="text" id="cmd-input" placeholder="Ask or command…"
+           onkeydown="if(event.key==='Enter')sendCommand()">
+    <button class="btn btn-primary" onclick="sendCommand()">
+      <i class="bi bi-send-fill"></i>
+    </button>
+  </div>
+</div>
+
+</body>
+</html>

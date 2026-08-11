@@ -1,0 +1,21 @@
+# Secrets / local config — never commit
+.env
+token.pickle
+client_secret_*.json
+
+# Local app state (regenerated at runtime, not shared config)
+notify_map.json
+user_names.json
+digest_history.json
+blocker_log.json
+schedule_config.json
+sprint_config.json
+agent_events.json
+reactive_state.json
+pr_review_cache.json
+pr_review_schedule.json
+standup_space.txt
+
+# Python
+__pycache__/
+*.pyc
